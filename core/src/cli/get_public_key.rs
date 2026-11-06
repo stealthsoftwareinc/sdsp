@@ -1,0 +1,40 @@
+//
+// Copyright 2025-2026 Stealth Software Technologies, Inc.
+// SPDX-License-Identifier: Apache-2.0
+//
+
+use std::path::PathBuf;
+
+use anyhow::Result;
+
+use crate::{cli::Main, keys::SecretKey, util::SDSP_SK_PASSWORD};
+
+#[derive(clap::Args)]
+pub struct Args {
+  /// File to read secret key password from
+  #[arg(long)]
+  password_file: Option<PathBuf>,
+
+  /// Expect the secret key to have no password
+  #[arg(long, conflicts_with = "password_file")]
+  no_password: bool,
+
+  /// File to read secret key from
+  sk_file: PathBuf,
+
+  /// File to write public key to
+  pk_file: PathBuf,
+}
+
+impl Main for Args {
+  fn main(self) -> Result<()> {
+    let sk = SecretKey::from_cli(
+      self.sk_file,
+      self.password_file,
+      self.no_password,
+      SDSP_SK_PASSWORD,
+    )?;
+    sk.pk().to_file(&self.pk_file)?;
+    Ok(())
+  }
+}

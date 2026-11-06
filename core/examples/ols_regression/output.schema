@@ -1,0 +1,16 @@
+{
+  name: "output",
+  fields: [
+    { name: "full_rank", type: "u8" },
+    { name: "sun_hours_beta", type: "f32" },
+    { name: "sun_hours_se", type: "f32" },
+    { name: "slope_deg_beta", type: "f32" },
+    { name: "slope_deg_se", type: "f32" },
+    { name: "water_l_beta", type: "f32" },
+    { name: "water_l_se", type: "f32" },
+    { name: "seed_g_beta", type: "f32" },
+    { name: "seed_g_se", type: "f32" },
+    { name: "intercept_beta", type: "f32" },
+    { name: "intercept_se", type: "f32" },
+  ],
+}

@@ -1,0 +1,171 @@
+//
+// Copyright 2025-2026 Stealth Software Technologies, Inc.
+// SPDX-License-Identifier: Apache-2.0
+//
+
+= SDSP Core
+:toc:
+
+:rfc_4648: link:https://datatracker.ietf.org/doc/rfc4648[RFC 4648]
+:rfc_7516: link:https://datatracker.ietf.org/doc/rfc7516[RFC 7516]
+:rfc_8032: link:https://datatracker.ietf.org/doc/rfc8032[RFC 8032]
+:rfc_8785: link:https://datatracker.ietf.org/doc/rfc8785[RFC 8785]
+:rfc_9180: link:https://datatracker.ietf.org/doc/rfc9180[RFC 9180]
+
+This is the SDSP Core, which contains the SDSP CLI and the SDSP library.
+
+Typical users only need to install the SDSP CLI as described below.
+The sections after the basic example are intended for developers.
+
+== Installing the SDSP CLI
+
+. Make sure you have Rust version 1.94.0 or later installed.
+You can check this by running `cargo version`.
+You can install this from link:https://rust-lang.org/tools/install/[].
+
+. Run `cargo install --path .` to build and install the SDSP CLI.
+You can check the installation by running `sdsp --version`.
+
+== Basic example
+
+In order to understand the basics of SDSP, it is highly recommended to
+work through the basic example in link:examples/basic/README.adoc[].
+
+== Building
+
+=== JavaScript bindings
+
+The JavaScript bindings are implemented in
+`core/src/bindings/javascript.rs` and are enabled by the `wasm` feature.
+You can build them as follows:
+
+----
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli@0.2.120 # Version must match Cargo.lock
+
+cargo rustc --release --lib --crate-type cdylib \
+  --target wasm32-unknown-unknown --features wasm
+wasm-bindgen --target web --out-dir pkg --out-name sdsp \
+  target/wasm32-unknown-unknown/release/sdsp.wasm
+----
+
+The output files will be generated into the `core/pkg` directory.
+
+You can then run a static HTTP server and open the `example.html` page,
+which provides a simple example of how to use the bindings:
+
+----
+python -m http.server -b 127.0.0.1
+# Now open http://localhost:8000/example.html in your browser.
+----
+
+=== Python bindings
+
+The Python bindings are implemented in `core/src/bindings/python.rs` and
+are enabled by the `python` feature.
+You can build them as follows:
+
+----
+python -m venv venv
+. venv/bin/activate
+
+pip install maturin
+maturin develop --release --features python --bindings pyo3
+----
+
+This builds and installs the bindings directly into your environment.
+
+You can then run the `example.py` script, which provides a simple
+example of how to use the bindings:
+
+----
+python example.py
+----
+
+== Study data structure
+
+A study is represented as a JSON Lines file that stores the complete
+history of the study, with each successive JSON object describing an
+action taken by one of the parties.
+The file is generally append-only, but a merge operation is supported
+for when multiple parties take actions on separate copies of the same
+study file.
+As long as the actions don't conflict, they can be merged back into a
+single study file.
+
+Each party has an Ed25519 key used for signatures via EdDSA
+({rfc_8032}).
+When a party takes an action, they sign the action and store the
+signature in an extra field named `signature`.
+The data they sign is the action itself, excluding the `signature`
+field, canonicalized via the JSON Canonicalization Scheme (JCS)
+({rfc_8785}).
+The signature is the Base64url-encoded string ({rfc_4648}) of the raw
+64-byte signature.
+
+Each party has an X25519 or P-256 key used for encryption via HPKE
+({rfc_9180}).
+
+When encrypted data is stored directly in an action, it is formatted as
+a JSON object containing an `enc` field that holds the encapsulated key
+and a `ct` field that holds the ciphertext, both Base64url-encoded.
+The HPKE aad parameter is an empty byte sequence.
+
+When encrypted data is stored out of band and referenced by an action,
+the HPKE aad parameter is an empty byte sequence, and the ciphertext is
+hashed with SHA-256.
+To support large plaintexts, the encryption is performed on plaintext
+chunks of size 64KiB with an increasing AEAD sequence number, yielding
+successive sealed ciphertext chunks of size 64KiB plus the 16B AEAD tag.
+If the last plaintext chunk is smaller than 64KiB, it is not padded.
+The reference is formatted as a JSON object containing an `enc` field
+that holds the Base64url-encoded encapsulated key, and a `hash` field
+that holds the hash as an inline encrypted data object.
+
+To prevent actions from being replayed or reordered, each action
+includes the hashes of its parent actions.
+The hash of an action is the Base64url-encoded SHA-256 hash of the
+action itself, including the `signature` field, canonicalized via JCS.
+A study file must be topologically ordered with respect to this parent
+relationship.
+
+All Base64url-encoded strings are unpadded.
+
+== Cipher suites
+
+The SDSP Core supports two cipher suites: a default cipher suite, and a
+FIPS cipher suite that only uses FIPS-approved algorithms.
+
+The default cipher suite uses the following algorithms:
+
+* The random number generator is `StdRng` from the Rust `rand` crate.
+This is a deterministic RNG seeded by the operating system RNG.
+
+* Signatures use Ed25519 via EdDSA ({rfc_8032}) with custom context
+framing using the ASCII string `sdsp_v1_sig` via
+sign(len(ctx) || ctx || msg).
+
+* Encryption uses HPKE ({rfc_9180}) in Base mode with the
+DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, ChaCha20Poly1305 cipher suite.
+The info parameter is always the ASCII string `sdsp_v1_enc`.
+
+* Password encryption uses JWE ({rfc_7516}) with the Argon2id+C20PKW,
+C20P cipher suite (C20P means ChaCha20Poly1305 and KW means key wrap).
+Note that this is not an officially recognized JWE cipher suite.
+
+The FIPS cipher suite is the same as the default cipher suite, with the
+following changes:
+
+* The random number generator is HMAC_DRBG (NIST SP 800-90A) with
+SHA-256, seeded from the operating system RNG.
+
+* The HPKE cipher suite is DHKEM(P-256, HKDF-SHA256), HKDF-SHA256,
+AES-128-GCM.
+
+* The JWE cipher suite is PBES2-HS512+A256KW, A256GCM.
+
+You can enable the FIPS cipher suite by enabling the `fips` crate
+feature with `cargo install --path . -F fips`.
+Unlike normal crate features, the `fips` crate feature is not additive.
+A FIPS build is always incompatible with a non-FIPS build, even for the
+same crate version number.

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+</head>
+<body>
+<pre id="output"></pre>
+<script type="module">
+
+import sdspInit, * as sdspExports from "./pkg/sdsp.js";
+const sdsp = { init: sdspInit, ...sdspExports };
+
+async function main() {
+  await sdsp.init();
+  const [sk, pk] = sdsp.generate_key();
+  let text = "Example secret key:\n";
+  text += JSON.stringify(sk, null, 2) + "\n\n";
+  text += "Example public key:\n";
+  text += JSON.stringify(pk, null, 2) + "\n\n";
+  text += "The bindings work!\n";
+  document.getElementById("output").textContent = text;
+}
+
+main();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+#
+# Copyright 2025-2026 Stealth Software Technologies, Inc.
+# SPDX-License-Identifier: Apache-2.0
+#
+
+[package]
+name = "sdsp"
+version = "0.10.0"
+edition = "2024"
+rust-version = "1.94.0"
+
+[lib]
+crate-type = ["lib"]
+
+[[bin]]
+name = "sdsp"
+
+[features]
+fips = []
+python = ["dep:pyo3", "dep:pythonize"]
+wasm = ["dep:js-sys", "dep:wasm-bindgen"]
+
+[dependencies]
+aes-gcm = "0.10.3"
+aes-kw = "0.3.0"
+anyhow = "1.0.102"
+argon2 = "0.5.3"
+atomic-write-file = "0.3.0"
+base64 = "0.22.1"
+chacha20poly1305 = { version = "0.10.1", features = ["std"] }
+chrono = { version = "0.4.44", features = ["serde"] }
+clap = { version = "4.5.60", features = ["derive"] }
+csv = "1.4.0"
+csv-core = "0.1.13"
+ed25519-dalek = { version = "2.2.0", features = ["digest", "rand_core"] }
+enum_dispatch = "0.3.13"
+getrandom = { version = "0.4.2", features = ["wasm_js"] }
+getrandom_0_2_17 = { version = "0.2.17", features = ["js"], package = "getrandom" }
+getrandom_0_3_4 = { version = "0.3.4", features = ["wasm_js"], package = "getrandom" }
+hex = "0.4.3"
+hmac = "0.13.0"
+hpke = "0.13.0"
+js-sys = { version = "0.3.91", optional = true }
+json5 = "1.3.1"
+num-traits = "0.2.19"
+pbkdf2 = "0.13.0"
+pyo3 = { version = "0.28.2", features = ["extension-module"], optional = true }
+pythonize = { version = "0.28.0", optional = true }
+rand = "0.10.0"
+rand_core_0_6_4 = { version = "0.6.4", features = ["std"], package = "rand_core" }
+rand_core_0_9_5 = { version = "0.9.5", package = "rand_core" }
+rpassword = "7.4.0"
+semver = "1.0.28"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.149"
+serde_json_canonicalizer = "0.3.2"
+serde_variant = "0.1.3"
+serde_with = { version = "3.18.0", features = ["base64"] }
+sha2 = "0.11.0"
+thiserror = "2.0.18"
+wasm-bindgen = { version = "0.2.114", optional = true }
+zeroize = { version = "1.8.2", features = ["serde"] }
+zxcvbn = "3.1.0"

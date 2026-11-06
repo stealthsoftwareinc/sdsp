@@ -1,0 +1,8 @@
+{
+  name: "result_sharing",
+  schema: "basic",
+  direction: "many_to_one",
+  default_scheme: "xor",
+  input_parties: ["cp1", "cp2"],
+  output_parties: ["pi"],
+}

@@ -1,0 +1,23 @@
+Example plaintext X (decoded)
+  1.000000  2.000000
+  0.500000 -1.500000
+  2.000000  0.250000
+ -0.750000  1.250000
+
+Example plaintext y (decoded)
+  1.500000
+ -0.500000
+  2.250000
+  0.750000
+
+Expected X^T X (decoded)
+  5.812500  0.812500
+  0.812500  7.875000
+
+Expected X^T y (decoded)
+  5.187500
+  5.250000
+
+Expected beta from numpy.linalg.solve(X^T X, X^T y)
+0.810979
+0.582994

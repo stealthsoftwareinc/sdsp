@@ -1,0 +1,8 @@
+{
+  name: "dp1_sharing",
+  schema: "basic",
+  direction: "one_to_many",
+  default_scheme: "xor",
+  input_parties: ["dp1"],
+  output_parties: ["cp1", "cp2"],
+}

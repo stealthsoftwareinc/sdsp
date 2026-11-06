@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SDSP Demo — Data &amp; Workflow (interactive)</title>
+<style>
+  :root { --slate:#334155; --border:#E2E8F0; --accent:#6366F1; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Helvetica, Arial, sans-serif; background:#F1F5F9; color:#0F172A; }
+  header {
+    position: sticky; top:0; z-index:10; background:#ffffffF2; backdrop-filter: blur(6px);
+    border-bottom:1px solid var(--border); padding:10px 18px 12px;
+  }
+  .bar { display:flex; align-items:center; gap:14px; flex-wrap:wrap; max-width:1600px; margin:0 auto; }
+  h1 { font-size:17px; margin:0; white-space:nowrap; }
+  .controls { display:flex; align-items:center; gap:6px; }
+  button.ctl {
+    border:1px solid #CBD5E1; background:#fff; border-radius:8px; padding:6px 12px;
+    font-size:13px; cursor:pointer; color:var(--slate); font-weight:600;
+  }
+  button.ctl:hover { background:#F8FAFC; }
+  button.ctl.play { background:var(--slate); color:#fff; border-color:var(--slate); min-width:78px; }
+  .chips { display:flex; gap:4px; flex-wrap:wrap; }
+  button.chip {
+    width:28px; height:28px; border-radius:50%; border:1px solid #CBD5E1; background:#fff;
+    font-size:12px; font-weight:700; color:#64748B; cursor:pointer; padding:0;
+  }
+  button.chip.done { background:#E2E8F0; }
+  button.chip.active { background:var(--slate); color:#fff; border-color:var(--slate); }
+  .hint { font-size:12px; color:var(--accent); font-weight:600; white-space:nowrap; }
+  .caption { max-width:1600px; margin:8px auto 0; }
+  .caption b { font-size:14px; }
+  .caption p { margin:3px 0 0; font-size:13px; color:#475569; line-height:1.45; min-height:2.6em; }
+  .caption code { font-family:'Courier New', monospace; background:#EEF2FF; border-radius:4px; padding:0 4px; font-size:12px; color:#3730A3; }
+  .wrap { max-width:1600px; margin:14px auto 30px; background:#fff; border:1px solid var(--border); border-radius:12px; padding:0 8px 8px; overflow-y:auto; position:relative; }
+  .wrap svg { width:100%; height:auto; display:block; }
+  #stickyHdr { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--border); margin:0 -8px; padding:8px 8px 2px; }
+  #stickyHdr svg { width:100%; height:auto; display:block; }
+  g[data-phase] { transition: opacity .55s ease; scroll-margin-top: 170px; }
+  g[data-phase].future { opacity:.13; }
+  g[data-phase].done   { opacity:.45; }
+  g[data-phase].active { opacity:1; }
+  g[data-phase].all    { opacity:1; }
+  .dot { pointer-events:none; }
+  footer { text-align:center; font-size:11.5px; color:#94A3B8; padding-bottom:24px; }
+
+  /* hotspots */
+  .hotspot { cursor:pointer; }
+  .hotspot .badge { fill:#fff; stroke:var(--accent); stroke-width:1.6; }
+  .hotspot:hover .badge { fill:#EEF2FF; }
+  .hotspot text { font-size:11px; user-select:none; }
+  .hotspot .ping {
+    fill:none; stroke:var(--accent); stroke-width:1.5; opacity:.5;
+    transform-box: fill-box; transform-origin: center;
+    animation: ping 2.4s ease-out infinite;
+  }
+  @keyframes ping { 0%{transform:scale(1);opacity:.5} 75%{transform:scale(2.1);opacity:0} 100%{transform:scale(2.1);opacity:0} }
+
+  /* inspector popover */
+  #inspector {
+    display:none; position:fixed; z-index:50; width:470px; max-width:calc(100vw - 24px);
+    max-height:72vh; overflow-y:auto; background:#fff; border:1px solid #C7D2FE;
+    border-radius:14px; box-shadow:0 18px 50px rgba(15,23,42,.28); padding:14px 16px 16px;
+  }
+  #inspector h2 { font-size:14px; margin:0 34px 8px 0; color:#312E81; }
+  #insClose {
+    position:absolute; top:8px; right:8px; width:26px; height:26px; border-radius:50%;
+    border:1px solid #CBD5E1; background:#fff; cursor:pointer; font-size:13px; color:#64748B;
+  }
+  #insClose:hover { background:#F1F5F9; }
+  #inspector p { font-size:12.5px; line-height:1.5; color:#334155; margin:7px 0; }
+  #inspector .ins-note { font-size:11.5px; color:#64748B; }
+  #inspector .ex-note { font-size:11.5px; color:#B45309; background:#FFFBEB; border:1px solid #FDE68A; border-radius:6px; padding:5px 8px; margin:7px 0; }
+  #inspector code { background:#F1F5F9; border-radius:4px; padding:1px 4px; font-size:11.5px; }
+  #inspector pre.mono {
+    background:#0F172A; color:#A5B4FC; border-radius:8px; padding:10px 12px;
+    font-family:'Courier New', monospace; font-size:11px; line-height:1.5;
+    overflow-x:auto; margin:8px 0; white-space:pre;
+  }
+  #inspector pre.mono .fname { color:#F8FAFC; font-weight:bold; }
+  #inspector pre.mono .old { color:#64748B; }
+  #inspector pre.mono .new { color:#6EE7B7; }
+  #inspector table.data { border-collapse:collapse; width:100%; margin:8px 0; font-size:11.5px; }
+  #inspector table.data th { background:#F1F5F9; color:#475569; text-align:left; padding:4px 8px; border:1px solid var(--border); }
+  #inspector table.data td { padding:4px 8px; border:1px solid var(--border); font-family:'Courier New', monospace; font-size:11px; }
+  #inspector table.data td.t { font-family:Helvetica, Arial, sans-serif; }
+  #inspector .widget { background:#EEF2FF; border:1px solid #C7D2FE; border-radius:10px; padding:10px 12px; margin:9px 0; }
+  #inspector .widget .shr { font-family:'Courier New', monospace; font-size:11.5px; }
+  #inspector button.roll {
+    border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:8px;
+    padding:6px 12px; font-size:12.5px; font-weight:600; cursor:pointer; margin-top:6px;
+  }
+  #inspector button.roll:hover { filter:brightness(1.08); }
+  #inspector .ok { color:#059669; font-weight:bold; }
+  #inspector .eq { text-align:center; font-size:13px; margin:6px 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>SDSP Demo — Data &amp; Workflow</h1>
+    <div class="controls">
+      <button class="ctl" id="prev" title="Previous step">◀</button>
+      <button class="ctl play" id="play">Pause</button>
+      <button class="ctl" id="next" title="Next step">▶</button>
+      <button class="ctl" id="all" title="Show every phase at once">Show all</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <span class="hint">🔍 click a badge to peek at the actual data</span>
+  </div>
+  <div class="caption"><b id="capTitle"></b><p id="capText"></p></div>
+</header>
+<div class="wrap" id="wrap">
+<div id="stickyHdr">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 88 1600 68" font-family="Helvetica, Arial, sans-serif">
+  <style>
+    .hdr1s { font-size: 14px; font-weight: bold; fill: #ffffff; }
+    .hdr2s { font-size: 9.5px; fill: #ffffff; opacity: 0.9; }
+  </style>
+  <rect x="0" y="88" width="1600" height="68" fill="#ffffff"/>
+  <rect x="155"  y="98" width="190" height="46" rx="9" fill="#4F46E5"/>
+  <text x="250"  y="117" text-anchor="middle" class="hdr1s">Study PI</text>
+  <text x="250"  y="134" text-anchor="middle" class="hdr2s">study owner · macOS</text>
+  <rect x="385"  y="98" width="190" height="46" rx="9" fill="#0D9488"/>
+  <text x="480"  y="117" text-anchor="middle" class="hdr1s">DP1</text>
+  <text x="480"  y="134" text-anchor="middle" class="hdr2s">credit bureau · debt data · Windows</text>
+  <rect x="615"  y="92" width="190" height="58" rx="9" fill="#D97706"/>
+  <text x="710"  y="113" text-anchor="middle" class="hdr1s">DP2 + CP3</text>
+  <text x="710"  y="129" text-anchor="middle" class="hdr2s">one organization, two roles</text>
+  <text x="710"  y="142" text-anchor="middle" class="hdr2s">md data + triples · Linux</text>
+  <rect x="855"  y="98" width="190" height="46" rx="9" fill="#334155"/>
+  <text x="950"  y="117" text-anchor="middle" class="hdr1s">AWS S3</text>
+  <text x="950"  y="134" text-anchor="middle" class="hdr2s">sdsp-demo-s3-bucket</text>
+  <rect x="1075" y="98" width="190" height="46" rx="9" fill="#0284C7"/>
+  <text x="1170" y="117" text-anchor="middle" class="hdr1s">CP1</text>
+  <text x="1170" y="134" text-anchor="middle" class="hdr2s">compute party “alice” · Linux</text>
+  <rect x="1305" y="98" width="190" height="46" rx="9" fill="#DB2777"/>
+  <text x="1400" y="117" text-anchor="middle" class="hdr1s">CP2</text>
+  <text x="1400" y="134" text-anchor="middle" class="hdr2s">compute party “bob” · Linux</text>
+</svg>
+</div>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 150 1600 1445" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="mSlate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#64748B"/></marker>
+    <marker id="mAmber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#D97706"/></marker>
+    <marker id="mViolet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#7C3AED"/></marker>
+    <marker id="mRed" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#DC2626"/></marker>
+    <marker id="mGreen" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#059669"/></marker>
+    <marker id="mTeal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#0D9488"/></marker>
+  </defs>
+  <style>
+    .lbl { font-size: 11px; fill: #334155; paint-order: stroke; stroke: #ffffff; stroke-width: 3.5px; stroke-linejoin: round; }
+    .sm  { font-size: 10px; }
+    .note { font-size: 10.5px; fill: #64748B; font-style: italic; paint-order: stroke; stroke:#fff; stroke-width:3px; stroke-linejoin: round;}
+    .flow { fill: none; stroke-width: 2.2; }
+    .boxT { font-size: 10.5px; fill: #1E293B; }
+    .chipT { font-size: 10.5px; fill: #475569; font-family: 'Courier New', monospace; font-weight: bold; }
+    .phT { font-size: 11.5px; font-weight: bold; fill: #475569; }
+    .hdr1 { font-size: 14px; font-weight: bold; fill: #ffffff; }
+    .hdr2 { font-size: 9.5px; fill: #ffffff; opacity: 0.9; }
+  </style>
+
+  <rect x="0" y="0" width="1600" height="1595" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="800" y="40" text-anchor="middle" font-size="22" font-weight="bold" fill="#0F172A">SDSP Demo — Data &amp; Workflow</text>
+  <text x="800" y="64" text-anchor="middle" font-size="12.5" fill="#64748B">Secure multi-party OLS regression · coordination via S3 · secret-shared data · direct TLS for the MPC round</text>
+
+  <!-- Band backgrounds -->
+  <g>
+    <rect x="20" y="160"  width="1560" height="95"  fill="#F8FAFC"/>
+    <rect x="20" y="350"  width="1560" height="110" fill="#F8FAFC"/>
+    <rect x="20" y="685"  width="1560" height="130" fill="#F8FAFC"/>
+    <rect x="20" y="935"  width="1560" height="130" fill="#F8FAFC"/>
+    <rect x="20" y="1145" width="1560" height="140" fill="#F8FAFC"/>
+    <rect x="20" y="1375" width="1560" height="120" fill="#F8FAFC"/>
+    <line x1="20" y1="160"  x2="1580" y2="160"  stroke="#E2E8F0"/>
+    <line x1="20" y1="560" x2="1580" y2="560" stroke="#E2E8F0"/>
+    <line x1="20" y1="255"  x2="1580" y2="255"  stroke="#E2E8F0"/>
+    <line x1="20" y1="350"  x2="1580" y2="350"  stroke="#E2E8F0"/>
+    <line x1="20" y1="460"  x2="1580" y2="460"  stroke="#E2E8F0"/>
+    <line x1="20" y1="685"  x2="1580" y2="685"  stroke="#E2E8F0"/>
+    <line x1="20" y1="815"  x2="1580" y2="815"  stroke="#E2E8F0"/>
+    <line x1="20" y1="935"  x2="1580" y2="935"  stroke="#E2E8F0"/>
+    <line x1="20" y1="1065"  x2="1580" y2="1065"  stroke="#E2E8F0"/>
+    <line x1="20" y1="1145" x2="1580" y2="1145" stroke="#E2E8F0"/>
+    <line x1="20" y1="1285" x2="1580" y2="1285" stroke="#E2E8F0"/>
+    <line x1="20" y1="1375" x2="1580" y2="1375" stroke="#E2E8F0"/>
+    <line x1="20" y1="1495" x2="1580" y2="1495" stroke="#E2E8F0"/>
+  </g>
+
+  <!-- Lane guide lines -->
+  <g stroke="#CBD5E1" stroke-dasharray="3 5" stroke-width="1">
+    <line x1="250"  y1="150" x2="250"  y2="1495"/>
+    <line x1="480"  y1="150" x2="480"  y2="1495"/>
+    <line x1="710"  y1="150" x2="710"  y2="1495"/>
+    <line x1="1170" y1="150" x2="1170" y2="1495"/>
+    <line x1="1400" y1="150" x2="1400" y2="1495"/>
+  </g>
+
+  <!-- S3 container -->
+  <rect x="860" y="150" width="180" height="1345" rx="14" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <text x="950" y="1480" text-anchor="middle" class="note">s3://sdsp-demo-s3-bucket</text>
+
+  <!-- Lane headers -->
+  <g>
+    <rect x="155"  y="98" width="190" height="46" rx="9" fill="#4F46E5"/>
+    <text x="250"  y="117" text-anchor="middle" class="hdr1">Study PI</text>
+    <text x="250"  y="134" text-anchor="middle" class="hdr2">study owner · macOS</text>
+
+    <rect x="385"  y="98" width="190" height="46" rx="9" fill="#0D9488"/>
+    <text x="480"  y="117" text-anchor="middle" class="hdr1">DP1</text>
+    <text x="480"  y="134" text-anchor="middle" class="hdr2">credit bureau · debt data · Windows</text>
+
+    <rect x="615"  y="92" width="190" height="58" rx="9" fill="#D97706"/>
+    <text x="710"  y="113" text-anchor="middle" class="hdr1">DP2 + CP3</text>
+    <text x="710"  y="129" text-anchor="middle" class="hdr2">one organization, two roles</text>
+    <text x="710"  y="142" text-anchor="middle" class="hdr2">md data + triples · Linux</text>
+
+    <rect x="855"  y="98" width="190" height="46" rx="9" fill="#334155"/>
+    <text x="950"  y="117" text-anchor="middle" class="hdr1">AWS S3</text>
+    <text x="950"  y="134" text-anchor="middle" class="hdr2">sdsp-demo-s3-bucket</text>
+
+    <rect x="1075" y="98" width="190" height="46" rx="9" fill="#0284C7"/>
+    <text x="1170" y="117" text-anchor="middle" class="hdr1">CP1</text>
+    <text x="1170" y="134" text-anchor="middle" class="hdr2">compute party “alice” · Linux</text>
+
+    <rect x="1305" y="98" width="190" height="46" rx="9" fill="#DB2777"/>
+    <text x="1400" y="117" text-anchor="middle" class="hdr1">CP2</text>
+    <text x="1400" y="134" text-anchor="middle" class="hdr2">compute party “bob” · Linux</text>
+  </g>
+
+  <!-- ============ PHASE 0: SETUP ============ -->
+  <g id="ph0" data-phase="0">
+    <circle cx="48" cy="207" r="13" fill="#334155"/>
+    <text x="48" y="211" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">0</text>
+    <text x="70" y="203" class="phT">Setup</text>
+    <text x="70" y="216" class="phT" font-weight="normal" font-size="10">SDSP Admin</text>
+
+    <rect x="270" y="178" width="420" height="58" rx="8" fill="#ffffff" stroke="#94A3B8"/>
+    <text x="480" y="196" text-anchor="middle" class="boxT" font-weight="bold">One-time setup — SDSP Admin</text>
+    <text x="480" y="211" text-anchor="middle" class="boxT">The Admin creates the bucket, distributes AWS credentials,</text>
+    <text x="480" y="225" text-anchor="middle" class="boxT">and publishes SDSP CLI + Docker image; all parties install the CLI</text>
+    <path class="flow" d="M692 207H853" stroke="#64748B" marker-end="url(#mSlate)"/>
+    <text x="772" y="199" text-anchor="middle" class="lbl">cli/ · docker/ · meta/</text>
+    <rect x="890" y="196" width="120" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="211" text-anchor="middle" class="chipT">cli/ docker/ meta/</text>
+  </g>
+
+  <!-- ============ PHASE 1: KEYS ============ -->
+  <g id="ph1" data-phase="1">
+    <circle cx="48" cy="302" r="13" fill="#334155"/>
+    <text x="48" y="306" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">1</text>
+    <text x="70" y="298" class="phT">Public keys</text>
+    <text x="70" y="311" class="phT" font-weight="normal" font-size="10">generate-key</text>
+
+    <path class="flow" d="M545 288H853" stroke="#64748B" marker-end="url(#mSlate)"/>
+    <text x="700" y="280" text-anchor="middle" class="lbl">dp1.pk</text>
+    <path class="flow" d="M775 320H853" stroke="#64748B" marker-end="url(#mSlate)"/>
+    <text x="814" y="336" text-anchor="middle" class="lbl">dp2.pk</text>
+    <path class="flow" d="M1105 288H1047" stroke="#64748B" marker-end="url(#mSlate)"/>
+    <text x="1076" y="280" text-anchor="middle" class="lbl">cp1.pk</text>
+    <path class="flow" d="M1335 320H1047" stroke="#64748B" marker-end="url(#mSlate)"/>
+    <text x="1191" y="312" text-anchor="middle" class="lbl">cp2.pk</text>
+    <rect x="905" y="291" width="90" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="306" text-anchor="middle" class="chipT">keys/</text>
+  </g>
+
+  <!-- ============ PHASE 2: CREATE STUDY ============ -->
+  <g id="ph2" data-phase="2">
+    <circle cx="48" cy="405" r="13" fill="#334155"/>
+    <text x="48" y="409" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">2</text>
+    <text x="70" y="401" class="phT">Create study</text>
+    <text x="70" y="414" class="phT" font-weight="normal" font-size="10">PI only</text>
+
+    <path class="flow" d="M857 375H352" stroke="#64748B" marker-end="url(#mSlate)"/>
+    <text x="600" y="367" text-anchor="middle" class="lbl">sync keys/ · meta/</text>
+    <rect x="152" y="388" width="196" height="48" rx="8" fill="#EEF2FF" stroke="#4F46E5"/>
+    <text x="250" y="404" text-anchor="middle" class="boxT">create-study · add-alias pi, cp3</text>
+    <text x="250" y="417" text-anchor="middle" class="boxT">invite-party dp1 dp2 cp1 cp2</text>
+    <text x="250" y="430" text-anchor="middle" class="boxT">add 5 schemas + 6 sharings</text>
+    <path class="flow" d="M352 448H853" stroke="#64748B" marker-end="url(#mSlate)"/>
+    <text x="600" y="443" text-anchor="middle" class="lbl">pi.study</text>
+    <rect x="905" y="418" width="90" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="433" text-anchor="middle" class="chipT">study/</text>
+  </g>
+
+  <!-- ============ PHASE 3: JOIN STUDY ============ -->
+  <g id="ph3" data-phase="3">
+    <circle cx="48" cy="510" r="13" fill="#334155"/>
+    <text x="48" y="514" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">3</text>
+    <text x="70" y="506" class="phT">Join study</text>
+    <text x="70" y="519" class="phT" font-weight="normal" font-size="10">accept-invite</text>
+
+    <text x="600" y="482" text-anchor="middle" class="note">each party downloads pi.study, accepts its invite, re-uploads its own study file</text>
+    <path class="flow bidir" d="M547 505H851" stroke="#64748B" marker-start="url(#mSlate)" marker-end="url(#mSlate)"/>
+    <text x="700" y="500" text-anchor="middle" class="lbl">dp1.study</text>
+    <path class="flow bidir" d="M777 535H851" stroke="#64748B" marker-start="url(#mSlate)" marker-end="url(#mSlate)"/>
+    <text x="814" y="551" text-anchor="middle" class="lbl">dp2.study</text>
+    <path class="flow bidir" d="M1103 505H1049" stroke="#64748B" marker-start="url(#mSlate)" marker-end="url(#mSlate)"/>
+    <text x="1076" y="500" text-anchor="middle" class="lbl">cp1.study</text>
+    <path class="flow bidir" d="M1333 535H1049" stroke="#64748B" marker-start="url(#mSlate)" marker-end="url(#mSlate)"/>
+    <text x="1191" y="529" text-anchor="middle" class="lbl">cp2.study</text>
+    <rect x="905" y="509" width="90" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="524" text-anchor="middle" class="chipT">study/</text>
+  </g>
+
+  <!-- ============ PHASE 4: PREPARE INPUTS (upstream) ============ -->
+  <g id="ph4" data-phase="4">
+    <circle cx="48" cy="622" r="13" fill="#334155"/>
+    <text x="48" y="626" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">4</text>
+    <text x="70" y="618" class="phT">Prepare inputs</text>
+    <text x="70" y="631" class="phT" font-weight="normal" font-size="10">upstream · outside SDSP</text>
+
+    <rect x="402" y="564" width="156" height="28" rx="7" fill="#F0FDFA" stroke="#0D9488" stroke-dasharray="4 3"/>
+    <text x="480" y="582" text-anchor="middle" class="boxT">credit-bureau records</text>
+    <path class="flow" d="M480 592V606" stroke="#0D9488" marker-end="url(#mTeal)"/>
+    <rect x="388" y="610" width="184" height="64" rx="7" fill="#ffffff" stroke="#0D9488" stroke-dasharray="4 3"/>
+    <text x="480" y="624" text-anchor="middle" class="boxT">join key = hash(county, state)</text>
+    <text x="480" y="637" text-anchor="middle" class="boxT">dates → monthly (target year)</text>
+    <text x="480" y="650" text-anchor="middle" class="boxT">drop unused columns</text>
+    <text x="480" y="666" text-anchor="middle" class="boxT" font-weight="bold">→ debt.csv per debt.schema</text>
+
+    <rect x="632" y="564" width="156" height="28" rx="7" fill="#FFFBEB" stroke="#D97706" stroke-dasharray="4 3"/>
+    <text x="710" y="582" text-anchor="middle" class="boxT">MDClone health records</text>
+    <path class="flow" d="M710 592V606" stroke="#D97706" marker-end="url(#mAmber)"/>
+    <rect x="618" y="610" width="184" height="64" rx="7" fill="#ffffff" stroke="#D97706" stroke-dasharray="4 3"/>
+    <text x="710" y="624" text-anchor="middle" class="boxT">join key = hash(county, state)</text>
+    <text x="710" y="637" text-anchor="middle" class="boxT">dates → monthly (target year)</text>
+    <text x="710" y="650" text-anchor="middle" class="boxT">drop unused columns</text>
+    <text x="710" y="666" text-anchor="middle" class="boxT" font-weight="bold">→ md.csv per md.schema</text>
+
+    <text x="1285" y="600" text-anchor="middle" class="note">upstream step — not in the README; each DP's scripts stay private.</text>
+    <text x="1285" y="614" text-anchor="middle" class="note">Both CSVs use the same hashed county+state join key so rows</text>
+    <text x="1285" y="628" text-anchor="middle" class="note">linked inside the secure computation; column layout must match</text>
+    <text x="1285" y="642" text-anchor="middle" class="note">the study schemas (debt.schema / md.schema) — define-input checks this</text>
+  </g>
+
+  <!-- ============ PHASE 4: SHARE DATA ============ -->
+  <g id="ph5" data-phase="5">
+    <circle cx="48" cy="750" r="13" fill="#334155"/>
+    <text x="48" y="754" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">5</text>
+    <text x="70" y="746" class="phT">Secret-share data</text>
+    <text x="70" y="759" class="phT" font-weight="normal" font-size="10">send-shares</text>
+
+    <rect x="392" y="703" width="176" height="36" rx="7" fill="#F0FDFA" stroke="#0D9488"/>
+    <text x="480" y="718" text-anchor="middle" class="boxT" font-weight="bold">debt.csv</text>
+    <text x="480" y="732" text-anchor="middle" class="boxT">N1 rows × 2 cols</text>
+    <path class="flow" d="M545 765H853" stroke="#D97706" marker-end="url(#mAmber)"/>
+    <text x="700" y="757" text-anchor="middle" class="lbl">debt shares (enc per CP) · dp1.study</text>
+
+    <rect x="622" y="703" width="176" height="36" rx="7" fill="#FFFBEB" stroke="#D97706"/>
+    <text x="710" y="718" text-anchor="middle" class="boxT" font-weight="bold">md.csv</text>
+    <text x="710" y="732" text-anchor="middle" class="boxT">N2 rows × 6 cols</text>
+    <path class="flow" d="M775 793H853" stroke="#D97706" marker-end="url(#mAmber)"/>
+    <text x="756" y="808" text-anchor="middle" class="lbl">md shares (enc per CP) · dp2.study</text>
+
+    <text x="420" y="787" text-anchor="middle" class="note">merge-study → define-input → send-shares;</text>
+    <text x="420" y="801" text-anchor="middle" class="note">DPs announce row counts N1, N2</text>
+    <rect x="905" y="722" width="90" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="737" text-anchor="middle" class="chipT">study/</text>
+    <rect x="882" y="757" width="136" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="772" text-anchor="middle" class="chipT">shares/{cp1,cp2}</text>
+  </g>
+
+  <!-- ============ PHASE 5: TRIPLES ============ -->
+  <g id="ph6" data-phase="6">
+    <circle cx="48" cy="875" r="13" fill="#334155"/>
+    <text x="48" y="879" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">6</text>
+    <text x="70" y="871" class="phT">Beaver triples</text>
+    <text x="70" y="884" class="phT" font-weight="normal" font-size="10">DP2 as CP3</text>
+
+    <path class="flow" d="M857 837H777" stroke="#7C3AED" marker-end="url(#mViolet)"/>
+    <text x="816" y="829" text-anchor="middle" class="lbl sm">docker image</text>
+    <rect x="612" y="849" width="196" height="50" rx="8" fill="#F5F3FF" stroke="#7C3AED"/>
+    <text x="710" y="865" text-anchor="middle" class="boxT" font-weight="bold">podman: split-preprocess</text>
+    <text x="710" y="878" text-anchor="middle" class="boxT">using N1 × 2 and N2 × 6</text>
+    <text x="710" y="891" text-anchor="middle" class="boxT">→ triples_party0/1.bin</text>
+    <path class="flow" d="M775 917H853" stroke="#7C3AED" marker-end="url(#mViolet)"/>
+    <text x="700" y="930" text-anchor="end" class="lbl">triples1 → cp1 · triples2 → cp2 (each encrypted) · dp2.study</text>
+    <rect x="905" y="871" width="90" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="886" text-anchor="middle" class="chipT">study/</text>
+    <rect x="882" y="906" width="136" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="921" text-anchor="middle" class="chipT">shares/{cp1,cp2}</text>
+  </g>
+
+  <!-- ============ PHASE 6: CP PREP ============ -->
+  <g id="ph7" data-phase="7">
+    <circle cx="48" cy="1000" r="13" fill="#334155"/>
+    <text x="48" y="1004" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">7</text>
+    <text x="70" y="996" class="phT">CP preparation</text>
+    <text x="70" y="1009" class="phT" font-weight="normal" font-size="10">receive-shares</text>
+
+    <rect x="905" y="942" width="90" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="957" text-anchor="middle" class="chipT">study/</text>
+    <rect x="905" y="970" width="90" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="985" text-anchor="middle" class="chipT">docker/</text>
+    <rect x="882" y="998" width="136" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="1013" text-anchor="middle" class="chipT">shares/{cp1,cp2}</text>
+    <path class="flow" d="M1043 965H1103" stroke="#D97706" marker-end="url(#mAmber)"/>
+    <text x="1170" y="957" text-anchor="middle" class="lbl">study/ · shares/cp1/ · docker/</text>
+    <path class="flow" d="M1043 993H1333" stroke="#D97706" marker-end="url(#mAmber)"/>
+    <text x="1295" y="985" text-anchor="middle" class="lbl">study/ · shares/cp2/ · docker/</text>
+
+    <rect x="1078" y="1002" width="184" height="62" rx="8" fill="#F0F9FF" stroke="#0284C7"/>
+    <text x="1170" y="1016" text-anchor="middle" class="boxT">merge-study: sync ledgers</text>
+    <text x="1170" y="1029" text-anchor="middle" class="boxT" font-weight="bold">receive-shares (decrypt)</text>
+    <text x="1170" y="1042" text-anchor="middle" class="boxT">input1/2_alice.bin</text>
+    <text x="1170" y="1055" text-anchor="middle" class="boxT">triples_party0.bin · docker load</text>
+
+    <rect x="1308" y="1002" width="184" height="62" rx="8" fill="#FDF2F8" stroke="#DB2777"/>
+    <text x="1400" y="1016" text-anchor="middle" class="boxT">merge-study: sync ledgers</text>
+    <text x="1400" y="1029" text-anchor="middle" class="boxT" font-weight="bold">receive-shares (decrypt)</text>
+    <text x="1400" y="1042" text-anchor="middle" class="boxT">input1/2_bob.bin</text>
+    <text x="1400" y="1055" text-anchor="middle" class="boxT">triples_party1.bin · docker load</text>
+  </g>
+
+  <!-- ============ PHASE 7: TLS ============ -->
+  <g id="ph8" data-phase="8">
+    <circle cx="48" cy="1105" r="13" fill="#334155"/>
+    <text x="48" y="1109" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">8</text>
+    <text x="70" y="1101" class="phT">TLS certificates</text>
+    <text x="70" y="1114" class="phT" font-weight="normal" font-size="10">openssl, self-signed</text>
+
+    <text x="600" y="1109" text-anchor="middle" class="note">CP1 and CP2 exchange self-signed public certs (optional netcat connectivity test)</text>
+    <rect x="1108" y="1074" width="184" height="44" rx="7" fill="#F0F9FF" stroke="#0284C7"/>
+    <text x="1200" y="1088" text-anchor="middle" class="boxT" font-weight="bold">openssl: generate TLS key pair</text>
+    <text x="1200" y="1101" text-anchor="middle" class="boxT">cp1-key.pem stays local</text>
+    <text x="1200" y="1114" text-anchor="middle" class="boxT">cp1-cert.pem → tls/</text>
+    <rect x="1338" y="1074" width="154" height="44" rx="7" fill="#FDF2F8" stroke="#DB2777"/>
+    <text x="1415" y="1088" text-anchor="middle" class="boxT" font-weight="bold">openssl: TLS key pair</text>
+    <text x="1415" y="1101" text-anchor="middle" class="boxT">cp2-key.pem stays local</text>
+    <text x="1415" y="1114" text-anchor="middle" class="boxT">cp2-cert.pem → tls/</text>
+    <path class="flow bidir" d="M1103 1095H1049" stroke="#DC2626" marker-start="url(#mRed)" marker-end="url(#mRed)"/>
+    <text x="1076" y="1087" text-anchor="middle" class="lbl">cp1-cert.pem</text>
+    <path class="flow bidir" d="M1333 1123H1049" stroke="#DC2626" marker-start="url(#mRed)" marker-end="url(#mRed)"/>
+    <text x="1191" y="1115" text-anchor="middle" class="lbl">cp2-cert.pem</text>
+    <rect x="905" y="1099" width="90" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="1114" text-anchor="middle" class="chipT">tls/</text>
+  </g>
+
+  <!-- ============ PHASE 8: MPC ============ -->
+  <g id="ph9" data-phase="9">
+    <circle cx="48" cy="1215" r="13" fill="#DC2626"/>
+    <text x="48" y="1219" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">9</text>
+    <text x="70" y="1211" class="phT">MPC computation</text>
+    <text x="70" y="1224" class="phT" font-weight="normal" font-size="10">peer-to-peer</text>
+
+    <text x="600" y="1219" text-anchor="middle" class="note">S3 is not involved — plaintext data is never reconstructed anywhere</text>
+    <rect x="1065" y="1165" width="430" height="106" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.5"/>
+    <text x="1280" y="1186" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#991B1B">Two-party MPC — OLS regression (split-online)</text>
+    <rect x="1085" y="1199" width="120" height="28" rx="7" fill="#0284C7"/>
+    <text x="1145" y="1217" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">alice · party ID 1</text>
+    <rect x="1355" y="1199" width="120" height="28" rx="7" fill="#DB2777"/>
+    <text x="1415" y="1217" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">bob · party ID 2</text>
+    <path class="flow bidir" d="M1209 1213H1351" stroke="#DC2626" marker-start="url(#mRed)" marker-end="url(#mRed)"/>
+    <text x="1280" y="1207" text-anchor="middle" class="lbl sm">mutual TLS · alice_ip:alice_port</text>
+    <text x="1280" y="1246" text-anchor="middle" class="boxT">inputs: data shares + Beaver triples (in Docker, ols_regression.py)</text>
+    <text x="1280" y="1261" text-anchor="middle" class="boxT" font-weight="bold">→ beta_share_alice.bin / beta_share_bob.bin</text>
+  </g>
+
+  <!-- ============ PHASE 9: OUTPUT SHARES ============ -->
+  <g id="ph10" data-phase="10">
+    <circle cx="48" cy="1330" r="13" fill="#334155"/>
+    <text x="48" y="1334" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">10</text>
+    <text x="70" y="1326" class="phT">Output shares</text>
+    <text x="70" y="1339" class="phT" font-weight="normal" font-size="10">for the PI</text>
+
+    <text x="600" y="1323" text-anchor="middle" class="note">each CP re-shares its two output pieces to a single recipient: the study PI</text>
+    <rect x="1108" y="1288" width="184" height="58" rx="7" fill="#F0F9FF" stroke="#0284C7"/>
+    <text x="1200" y="1302" text-anchor="middle" class="boxT" font-weight="bold">split beta_share_alice.bin</text>
+    <text x="1200" y="1315" text-anchor="middle" class="boxT">byte 1 → full_rank share</text>
+    <text x="1200" y="1328" text-anchor="middle" class="boxT">rest → stats share</text>
+    <text x="1200" y="1341" text-anchor="middle" class="boxT">encrypt both for PI</text>
+    <rect x="1338" y="1288" width="154" height="58" rx="7" fill="#FDF2F8" stroke="#DB2777"/>
+    <text x="1415" y="1302" text-anchor="middle" class="boxT" font-weight="bold">split beta_share_bob.bin</text>
+    <text x="1415" y="1315" text-anchor="middle" class="boxT">byte 1 → full_rank share</text>
+    <text x="1415" y="1328" text-anchor="middle" class="boxT">rest → stats share</text>
+    <text x="1415" y="1341" text-anchor="middle" class="boxT">encrypt both for PI</text>
+    <path class="flow" d="M1104 1317H1047" stroke="#059669" marker-end="url(#mGreen)"/>
+    <path class="flow" d="M1415 1346V1362H1047" stroke="#059669" marker-end="url(#mGreen)"/>
+    <text x="1230" y="1358" text-anchor="middle" class="lbl">full_rank &amp; stats shares (enc for PI) · cp1.study / cp2.study</text>
+    <rect x="905" y="1288" width="90" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="1303" text-anchor="middle" class="chipT">study/</text>
+    <rect x="895" y="1321" width="110" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="1336" text-anchor="middle" class="chipT">shares/pi/</text>
+  </g>
+
+  <!-- ============ PHASE 10: RESULTS ============ -->
+  <g id="ph11" data-phase="11">
+    <circle cx="48" cy="1435" r="13" fill="#059669"/>
+    <text x="48" y="1439" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">11</text>
+    <text x="70" y="1431" class="phT">Results</text>
+    <text x="70" y="1444" class="phT" font-weight="normal" font-size="10">PI reconstructs</text>
+
+    <rect x="905" y="1408" width="90" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="1423" text-anchor="middle" class="chipT">study/</text>
+    <rect x="895" y="1436" width="110" height="22" rx="6" fill="#E2E8F0"/>
+    <text x="950" y="1451" text-anchor="middle" class="chipT">shares/pi/</text>
+    <path class="flow" d="M857 1410H352" stroke="#059669" marker-end="url(#mGreen)"/>
+    <text x="600" y="1402" text-anchor="middle" class="lbl">shares/pi/ · cp1.study · cp2.study</text>
+    <rect x="150" y="1418" width="200" height="62" rx="8" fill="#ECFDF5" stroke="#059669"/>
+    <text x="250" y="1432" text-anchor="middle" class="boxT">merge-study: cp1 + cp2 ledgers</text>
+    <text x="250" y="1446" text-anchor="middle" class="boxT" font-weight="bold">receive-shares →</text>
+    <text x="250" y="1460" text-anchor="middle" class="boxT" font-weight="bold">full_rank.csv · stats.csv</text>
+    <text x="250" y="1473" text-anchor="middle" class="boxT">final OLS coefficients</text>
+    <text x="390" y="1428" class="note" text-anchor="start">full_rank.csv: single 0/1 flag (1 = design matrix has full rank)</text>
+    <text x="390" y="1441" class="note" text-anchor="start">stats.csv columns: variable, beta, error;</text>
+    <text x="390" y="1454" class="note" text-anchor="start">rows: prop_debt_in_collections, HighSuicideRiskProxy,</text>
+    <text x="390" y="1467" class="note" text-anchor="start">AnyMH, AnySUD, BaselineBHHistory, intercept</text>
+  </g>
+
+  <!-- Legend -->
+  <g>
+    <text x="40" y="1537" font-size="11.5" font-weight="bold" fill="#475569">Legend:</text>
+    <line x1="110" y1="1533" x2="150" y2="1533" stroke="#64748B" stroke-width="2.2" marker-end="url(#mSlate)"/>
+    <text x="158" y="1537" class="lbl">keys &amp; study administration</text>
+    <line x1="340" y1="1533" x2="380" y2="1533" stroke="#D97706" stroke-width="2.2" marker-end="url(#mAmber)"/>
+    <text x="388" y="1537" class="lbl">encrypted data shares</text>
+    <line x1="540" y1="1533" x2="580" y2="1533" stroke="#7C3AED" stroke-width="2.2" marker-end="url(#mViolet)"/>
+    <text x="588" y="1537" class="lbl">Beaver triples</text>
+    <line x1="700" y1="1533" x2="740" y2="1533" stroke="#DC2626" stroke-width="2.2" marker-end="url(#mRed)"/>
+    <text x="748" y="1537" class="lbl">TLS / MPC traffic</text>
+    <line x1="880" y1="1533" x2="920" y2="1533" stroke="#059669" stroke-width="2.2" marker-end="url(#mGreen)"/>
+    <text x="928" y="1537" class="lbl">result shares &amp; outputs</text>
+    <text x="40" y="1561" class="note" text-anchor="start">All S3 paths are prefixes under s3://sdsp-demo-s3-bucket/ · every share file is encrypted for exactly one recipient party · the OS in each role header is the one that party happened to use, not a requirement — the SDSP CLI supports macOS, Windows, and Linux alike</text>
+    <text x="40" y="1580" class="note" text-anchor="start" font-weight="bold">Note: all data values shown here (tables, keys, shares, hashes, coefficients) are fabricated examples for illustration only — no real or synthetic study data appears anywhere in this diagram.</text>
+  </g>
+</svg>
+
+</div>
+<div id="inspector">
+  <button id="insClose" title="Close">✕</button>
+  <h2 id="insTitle"></h2>
+  <div id="insBody"></div>
+</div>
+<footer>Interactive companion to the SDSP dry-run README · ◀ ▶ / step numbers / “Show all” · 🔍 badges open data inspectors<br>
+<b>All data values shown (tables, keys, shares, hashes, coefficients) are fabricated examples for illustration only — no real or synthetic study data is included.</b><br>
+This page uses <a href="https://www.goatcounter.com" style="color:inherit">GoatCounter</a> to count page views for usage metrics only. It uses no cookies and collects no personal information.<br><br>
+© Copyright 2026. Stealth Software Technologies, Inc.</footer>
+<script>
+/* ---------------- steps ---------------- */
+const STEPS = [
+ ["Step 0 — Setup: bucket & tooling (SDSP Admin)",
+  "The SDSP Admin creates the S3 bucket <code>sdsp-demo-s3-bucket</code> and distributes AWS credentials so every party has read/write access. The Admin also uploads static SDSP CLI builds (<code>cli/</code>), the <code>sdsp-dry-run</code> Docker image (<code>docker/</code>), and the study metadata (<code>meta/</code>). Every party downloads the CLI and verifies it with <code>./sdsp --version</code>. The operating systems shown in the role headers (macOS, Windows, Linux) are simply what each party happened to use — the CLI ships for all of them, so any role can run on any OS. After this one-time setup, the Admin has no further role in the study."],
+ ["Step 1 — Public keys",
+  "DP1, DP2, CP1 and CP2 each run <code>sdsp generate-key</code> and upload their public key to <code>keys/</code>. Secret keys never leave their machines. 🔍 See what a key file holds."],
+ ["Step 2 — PI creates the study",
+  "The study PI generates their key pair, creates <code>pi.study</code>, adds aliases (<code>pi</code>, and <code>cp3</code> for DP2's second role), invites <code>dp1</code>/<code>dp2</code>/<code>cp1</code>/<code>cp2</code> using the downloaded public keys, registers the 5 schemas and 6 sharing definitions from <code>meta/</code>, and uploads <code>pi.study</code> to <code>study/</code>. 🔍 Inspect the study file."],
+ ["Step 3 — Parties join the study",
+  "Each invited party downloads <code>pi.study</code>, runs <code>accept-invite</code> with their secret key, and uploads their own updated study file (<code>dp1.study</code>, <code>dp2.study</code>, <code>cp1.study</code>, <code>cp2.study</code>) back to <code>study/</code>."],
+ ["Step 4 — Preparing the input data (upstream, outside SDSP)",
+  "Before anything enters SDSP, each data provider runs its own private preprocessing: generate the join key as a hash of the county and state name columns, aggregate dates month-wise for the specific year of interest, and drop unused columns — so <code>debt.csv</code> and <code>md.csv</code> match the schemas registered in the study. The scripts and raw sources never leave the provider; this step isn't in the README's numbered steps. 🔍 Inspect the prep pipeline."],
+ ["Step 5 — Data providers secret-share their data",
+  "After syncing the latest study files with <code>merge-study</code>, DP1 secret-shares <code>debt.csv</code> and DP2 secret-shares <code>md.csv</code> (<code>define-input</code> → <code>send-shares</code>); <code>define-input</code> first validates each CSV against its schema. Each share is encrypted for exactly one compute party and uploaded to <code>shares/cp1/</code> and <code>shares/cp2/</code>. Only row counts N1 and N2 are announced. 🔍 Click the CSVs and the shares/ badge to see plaintext vs. shares vs. ciphertext."],
+ ["Step 6 — Beaver triples (DP2 as CP3)",
+  "Wearing its CP3 hat, DP2 loads the Docker image and runs <code>split-preprocess</code> with N1×2 and N2×6 to generate correlated randomness (Beaver triples). <code>triples_party0.bin</code> is encrypted for CP1 and <code>triples_party1.bin</code> for CP2. 🔍 See what a triple is."],
+ ["Step 7 — Compute parties prepare",
+  "CP1 and CP2 merge the latest study files, download their encrypted shares, and decrypt them with <code>receive-shares</code> into <code>input1</code>/<code>input2</code> binaries plus their triples file. They also load the <code>sdsp-dry-run</code> Docker image."],
+ ["Step 8 — TLS certificate exchange",
+  "The two compute parties create self-signed TLS certificates with <code>openssl</code> and swap public certs through <code>tls/</code> (optionally sanity-checking connectivity with <code>netcat</code>). 🔍 Peek at a cert."],
+ ["Step 9 — The MPC computation (peer-to-peer)",
+  "<code>alice</code> (CP1, pid 1) and <code>bob</code> (CP2, pid 2) run <code>ols_regression.py</code> in split-online mode, talking directly over mutual TLS — S3 is not involved. Neither party ever sees plaintext data; each finishes holding only a share of the regression output. 🔍 See what actually crosses the wire."],
+ ["Step 10 — Output shares for the PI",
+  "Each CP splits its beta share (first byte → <code>full_rank</code> flag, remainder → the stats table), defines both as inputs shared only to the PI, and uploads the encrypted output shares to <code>shares/pi/</code> along with its updated study file."],
+ ["Step 11 — PI reconstructs the results",
+  "The study PI merges the CP study files, downloads the output shares, and runs <code>receive-shares</code> to reconstruct the two output files: <code>full_rank.csv</code>, a single 0/1 flag (1 = design matrix has full rank), and <code>stats.csv</code> with columns variable, beta, error — the final OLS estimates. 🔍 Inspect the reconstruction."]
+];
+
+/* ---------------- inspector content ---------------- */
+const MOD = 1n << 64n;
+function rand64() {
+  let x = 0n;
+  for (let i = 0; i < 4; i++) x = (x << 16n) | BigInt(Math.floor(Math.random() * 65536));
+  return x;
+}
+function hex64(x) { return '0x' + x.toString(16).padStart(16, '0'); }
+function hexBytes(n) {
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(Math.floor(Math.random() * 256).toString(16).padStart(2, '0'));
+  return out.join(' ');
+}
+function hexDump(lines) {
+  const rows = [];
+  for (let i = 0; i < lines; i++) rows.push(hexBytes(16));
+  return rows.join('\n');
+}
+const EX_NOTE = '<p class="ex-note">⚠️ Example content for illustration only — this is not the real file used in the study.</p>';
+const LEDGER_NOTE = '<p class="ins-note">The real study file is an append-only distributed ledger in JSONL (one signed entry per line) and is not meant to be human-readable — this is a simplified visualization of what just happened. <span style="color:#64748B">Dim lines</span> were already in the file; <span style="color:#059669;font-weight:bold">green lines</span> are what this step appends. Earlier entries are never modified or removed.</p>';
+function ledgerView(fname, prev, added) {
+  const p = prev.map(l => `<span class="old">${l}</span>`).join('\n');
+  const a = added.map(l => `<span class="new">${l}</span>`).join('\n');
+  return `<pre class="mono"><span class="fname">${fname} (JSONL — simplified view)</span>\n${p ? p + '\n' : ''}${a}\n   ⋮</pre>`;
+}
+
+const INSPECTORS = {
+  keys: {
+    title: "keys/dp1.pk — a public key",
+    html: () => `
+      ${EX_NOTE}
+      <p class="ins-note">Created by <code>./sdsp generate-key --no-password dp1.sk dp1.pk</code>. Only the <b>public</b> half is uploaded — <code>dp1.sk</code> never leaves DP1's machine.</p>
+      <pre class="mono"><span class="fname">dp1.pk</span>
+-----BEGIN SDSP PUBLIC KEY-----
+mBx7Qk9vYmFyLXB1YmxpYy1rZXkK9c2P3hW1
+tYQxkT7Jr8sLenc0aVUwq6yBmD4NfHhOgE2i
+xW0=
+-----END SDSP PUBLIC KEY-----</pre>
+      <p>Public keys are how the study addresses parties: the PI binds each invite to a key, and every share file is later <b>encrypted to</b> one of these keys — so only the intended recipient can open it.</p>`
+  },
+  study: {
+    title: "study/pi.study — signed metadata, zero data",
+    html: () => `
+      ${EX_NOTE}
+      <p>The study file is an <b>append-only distributed ledger</b> of who is in the study and how every input must be shared. It contains no data values at all. This step <b>creates</b> the file, so every entry here is new — appended by the PI, one per command they just ran:</p>
+      ${ledgerView('pi.study', [],
+        ['{author: "&lt;pi_pk&gt;", data: {create_study:  ...}, ...}',
+         '{author: "&lt;pi_pk&gt;", data: {add_alias:     pi, cp3}, ...}',
+         '{author: "&lt;pi_pk&gt;", data: {invite_party:  dp1}, ...}',
+         '{author: "&lt;pi_pk&gt;", data: {invite_party:  dp2}, ...}   <span class="old">… cp1, cp2</span>',
+         '{author: "&lt;pi_pk&gt;", data: {add_schema:    debt}, ...}   <span class="old">… ×5</span>',
+         '{author: "&lt;pi_pk&gt;", data: {add_sharing:   debt → cp1, cp2}, ...}   <span class="old">… ×6</span>'])}
+      ${LEDGER_NOTE}
+      <table class="data">
+        <tr><th>parties</th><td class="t">pi · dp1 · dp2 · cp1 · cp2 · cp3 = <i>alias of dp2's key</i></td></tr>
+        <tr><th>schemas</th><td class="t">debt · md · full_rank · stats · triples</td></tr>
+        <tr><th>sharings</th><td class="t">debt → cp1, cp2 · md → cp1, cp2 · triples1 → cp1 · triples2 → cp2 · full_rank → pi · stats → pi</td></tr>
+      </table>
+      <p class="ins-note">Every party keeps its own copy (dp1.study, cp1.study, …). Copies diverge as parties act and are reconciled with <code>merge-study</code> — a tiny signed, distributed ledger passed through S3.</p>`
+  },
+  study3: {
+    title: "dp1.study — accepting the invitation",
+    html: () => `
+      ${EX_NOTE}
+      <p>Each invited party downloads <code>pi.study</code> and appends exactly one entry: its own signed acceptance. The PI's earlier entries are untouched.</p>
+      ${ledgerView('dp1.study',
+        ['{author: "&lt;pi_pk&gt;", data: {invite_party:  dp1}, ...}',
+         '{author: "&lt;pi_pk&gt;", data: {add_sharing:   debt → cp1, cp2}, ...}'],
+        ['{author: "&lt;dp1_pk&gt;", data: {accept_invite: ...}, ...}'])}
+      ${LEDGER_NOTE}
+      <p class="ins-note">The same happens in dp2.study, cp1.study, and cp2.study — each signed with that party's own key, so the acceptance is verifiable by everyone.</p>`
+  },
+  study5: {
+    title: "dp1.study — recording the data contribution",
+    html: () => `
+      ${EX_NOTE}
+      <p>When a data provider contributes its input, the commands it just ran (<code>define-input</code>, <code>send-shares</code>) are appended to its study file, so the contribution itself becomes part of the audit trail:</p>
+      ${ledgerView('dp1.study',
+        ['{author: "&lt;pi_pk&gt;",  data: {add_sharing:   debt → cp1, cp2}, ...}',
+         '{author: "&lt;dp1_pk&gt;", data: {accept_invite: ...}, ...}'],
+        ['{author: "&lt;dp1_pk&gt;", data: {define_input:  debt}, ...}',
+         '{author: "&lt;dp1_pk&gt;", data: {send_shares:   debt → cp1, cp2}, ...}'])}
+      ${LEDGER_NOTE}
+      <p class="ins-note">DP2's file gains the matching entries for <code>md</code>. Note what is recorded: <i>that</i> shares were defined and sent, and to whom — never any data values.</p>`
+  },
+  study10: {
+    title: "cp1.study — recording the output shares",
+    html: () => `
+      ${EX_NOTE}
+      <p>After the MPC round, each compute party defines its output shares as new inputs shared only to the PI, and those actions are appended too:</p>
+      ${ledgerView('cp1.study',
+        ['{author: "&lt;cp1_pk&gt;", data: {accept_invite: ...}, ...}'],
+        ['{author: "&lt;cp1_pk&gt;", data: {define_input:  full_rank, stats}, ...}',
+         '{author: "&lt;cp1_pk&gt;", data: {send_shares:   full_rank, stats → pi}, ...}'])}
+      ${LEDGER_NOTE}
+      <p class="ins-note">CP2's file gains the matching entries. When the PI later merges all copies, the complete history of the study — who did what, in what order, signed by whom — is in one place.</p>`
+  },
+  prep: {
+    title: "Upstream preprocessing — building the input CSVs",
+    html: () => `
+      <p>Each data provider runs its own <b>private</b> preprocessing scripts before SDSP is involved (this step is not in the README):</p>
+      <table class="data">
+        <tr><th>1</th><td class="t">derive the <b>join key</b> as a <b>hash</b> of the county and state name columns — e.g. hash(county, state) → <code>9f3a1c72</code></td></tr>
+        <tr><th>2</th><td class="t">aggregate dates <b>month-wise</b>, keeping the specific year of interest</td></tr>
+        <tr><th>3</th><td class="t"><b>drop unused columns</b> and order the rest per the study schema</td></tr>
+      </table>
+      <p>Result: both providers hash the same way, so the same county/state yields the same key in debt.csv and md.csv — rows can be lined up inside the secure computation without either provider ever seeing the other's data, and the raw place names don't appear in the files.</p>
+      <p class="ins-note"><code>define-input</code> validates each CSV against debt.schema / md.schema (registered in the study by the PI). The preprocessing scripts and raw sources never leave the data provider.</p>`
+  },
+  debtcsv: {
+    title: "debt.csv — plaintext (only DP1 ever sees this)",
+    html: () => `
+      ${EX_NOTE}
+      <table class="data">
+        <tr><th>join_key</th><th>prop_debt_in_collections</th></tr>
+        <tr><td>9f3a1c72</td><td>0.4271</td></tr>
+        <tr><td>04be77d1</td><td>0.0000</td></tr>
+        <tr><td>5c20e9ab</td><td>0.1358</td></tr>
+        <tr><td>e871d340</td><td>0.7742</td></tr>
+        <tr><td colspan="2" class="t" style="text-align:center;color:#94A3B8">⋮ &nbsp; N1 rows × 2 cols</td></tr>
+      </table>
+      <p class="ins-note">The join key (a hash of county + state) and month-wise aggregation for the target year come from the upstream prep step. This file is the input to <code>define-input</code> / <code>send-shares</code> — the plaintext itself is never uploaded anywhere. Click the 🔍 on <b>shares/{cp1,cp2}</b> to see what leaves the machine instead.</p>`
+  },
+  mdcsv: {
+    title: "md.csv — plaintext (only DP2 ever sees this)",
+    html: () => `
+      ${EX_NOTE}
+      <table class="data">
+        <tr><th>join_key</th><th>HighSuicideRiskProxy</th><th>AnyMH</th><th>AnySUD</th><th>BaselineBHHistory</th><th>…</th></tr>
+        <tr><td>9f3a1c72</td><td>0</td><td>1</td><td>0</td><td>1</td><td>…</td></tr>
+        <tr><td>04be77d1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>…</td></tr>
+        <tr><td>5c20e9ab</td><td>0</td><td>0</td><td>0</td><td>0</td><td>…</td></tr>
+        <tr><td>e871d340</td><td>0</td><td>1</td><td>0</td><td>1</td><td>…</td></tr>
+        <tr><td colspan="6" class="t" style="text-align:center;color:#94A3B8">⋮ &nbsp; N2 rows × 6 cols</td></tr>
+      </table>
+      <p class="ins-note">Same hashed join keys as debt.csv (same county/state → same hash), from the upstream prep step. Like debt.csv, this plaintext never leaves DP2's machine — only secret shares of it do.</p>`
+  },
+  shares: {
+    title: "Secret shares — what actually leaves a data provider",
+    html: () => `
+      ${EX_NOTE}
+      <p>Every value is split additively mod 2⁶⁴ into two uniformly random shares — one for each compute party. <b>Either share alone is indistinguishable from random noise.</b></p>
+      <div class="widget">
+        <div>value: prop_debt_in_collections = <b>0.4271</b> → fixed-point <code>4271</code></div>
+        <table class="data">
+          <tr><th>CP1 gets s₁</th><td class="shr" id="shr1"></td></tr>
+          <tr><th>CP2 gets s₂</th><td class="shr" id="shr2"></td></tr>
+          <tr><th>s₁ + s₂ mod 2⁶⁴</th><td class="shr"><span id="shrsum"></span> <span class="ok">= 4271 → 0.4271 ✓</span></td></tr>
+        </table>
+        <button class="roll" id="reroll">🎲 Re-randomize shares</button>
+        <p class="ins-note" style="margin-bottom:0">Each click picks a fresh random s₁ (s₂ = value − s₁). The shares change completely — the sum never does.</p>
+      </div>
+      <p>Each share file is then <b>also encrypted</b> to its recipient's public key before upload:</p>
+      <pre class="mono"><span class="fname">debt-cp1-c81e.share.enc</span>  (→ s3://…/shares/cp1/)
+<span id="encdump"></span>   ⋮</pre>
+      <p class="ins-note">So S3 — and every party other than the addressee — only ever sees this ciphertext.</p>`,
+    init: () => {
+      const roll = () => {
+        const v = 4271n;
+        const s1 = rand64();
+        const s2 = (v - s1 + MOD) % MOD;
+        document.getElementById('shr1').textContent = hex64(s1);
+        document.getElementById('shr2').textContent = hex64(s2);
+        document.getElementById('shrsum').textContent = hex64((s1 + s2) % MOD);
+      };
+      document.getElementById('reroll').onclick = roll;
+      document.getElementById('encdump').textContent = hexDump(4);
+      roll();
+    }
+  },
+  triples: {
+    title: "Beaver triples — helper randomness for multiplication",
+    html: () => `
+      ${EX_NOTE}
+      <p>On secret shares, addition is free but <b>multiplication needs help</b>: a pre-made triple (a, b, c) with c = a·b, where a and b are uniformly random. CP3 (DP2's second role) can generate these knowing only the public matrix sizes (N1×2, N2×6) — never any data.</p>
+      <table class="data">
+        <tr><th></th><th>CP1 · triples_party0.bin</th><th>CP2 · triples_party1.bin</th></tr>
+        <tr><th>a</th><td>a₁ = ${hex64(rand64())}</td><td>a₂ = ${hex64(rand64())}</td></tr>
+        <tr><th>b</th><td>b₁ = ${hex64(rand64())}</td><td>b₂ = ${hex64(rand64())}</td></tr>
+        <tr><th>c = a·b</th><td>c₁ = ${hex64(rand64())}</td><td>c₂ = ${hex64(rand64())}</td></tr>
+      </table>
+      <p class="ins-note">Each triple is itself secret-shared (a = a₁+a₂, …) and delivered through the same encrypted-share pipeline as real data. One triple is consumed per multiplication during the OLS computation; being data-independent, triples can be made ahead of time.</p>`
+  },
+  study6: {
+    title: "dp2.study — recording the triples contribution",
+    html: () => `
+      ${EX_NOTE}
+      <p>The triples contribution is appended to the study file too — authored with DP2's key, acting in its CP3 role:</p>
+      ${ledgerView('dp2.study',
+        ['{author: "&lt;dp2_pk&gt;", data: {send_shares:   md → cp1, cp2}, ...}'],
+        ['{author: "&lt;dp2_pk&gt;", data: {define_input:  triples1, triples2}, ...}',
+         '{author: "&lt;dp2_pk&gt;", data: {send_shares:   triples1 → cp1, triples2 → cp2}, ...}'])}
+      ${LEDGER_NOTE}`
+  },
+  cpfiles: {
+    title: "What each CP downloaded, and what it decrypts to",
+    html: () => `
+      ${EX_NOTE}
+      <p>Each compute party downloads only the files <b>addressed to it</b> (encrypted to its public key) and decrypts them locally with <code>receive-shares</code>:</p>
+      <table class="data">
+        <tr><th>CP1 downloads (shares/cp1/)</th><th>decrypts to</th></tr>
+        <tr><td>debt-cp1-c81e9a04.share.enc</td><td>input1_alice.bin</td></tr>
+        <tr><td>md-cp1-52d7b3e9.share.enc</td><td>input2_alice.bin</td></tr>
+        <tr><td>triples1-cp1-3f9d72a1.share.enc</td><td>triples_party0.bin</td></tr>
+      </table>
+      <table class="data">
+        <tr><th>CP2 downloads (shares/cp2/)</th><th>decrypts to</th></tr>
+        <tr><td>debt-cp2-a90f4c17.share.enc</td><td>input1_bob.bin</td></tr>
+        <tr><td>md-cp2-e6b208dd.share.enc</td><td>input2_bob.bin</td></tr>
+        <tr><td>triples2-cp2-b84e01c6.share.enc</td><td>triples_party1.bin</td></tr>
+      </table>
+      <p class="ins-note">Random filename suffixes fabricated. Even after decrypting, what each CP holds is still only <b>its share</b> of every value — uniformly random on its own (see the step-5 inspector). CP1 cannot open CP2's files and vice versa; each was encrypted to exactly one recipient.</p>`
+  },
+  pishares: {
+    title: "shares/pi/ — the output shares awaiting the PI",
+    html: () => `
+      ${EX_NOTE}
+      <p>After step 10, the folder holds four files: each compute party uploaded its half of both outputs, encrypted to the PI's public key:</p>
+      <pre class="mono"><span class="fname">$ aws --profile sdsp s3 ls s3://sdsp-demo-s3-bucket/shares/pi/</span>
+full_rank-pi-4c8e21da.share.enc   ← from CP1
+stats-pi-d17f30b2.share.enc       ← from CP1
+full_rank-pi-82a6c5f9.share.enc   ← from CP2
+stats-pi-0b94ee61.share.enc       ← from CP2</pre>
+      <p class="ins-note">Same naming pattern as before, <code>&lt;input&gt;-&lt;recipient&gt;-&lt;random&gt;.share.enc</code>, with fabricated suffixes. Only the PI's private key can open any of them, and each decrypted half is still uniform noise on its own — the results exist only once the PI combines both halves in step 11.</p>`
+  },
+  bucket6: {
+    title: "Inside the bucket after step 6",
+    html: () => `
+      ${EX_NOTE}
+      <p>A look inside <code>s3://sdsp-demo-s3-bucket/</code> at this point. <span style="color:#64748B">Dim lines</span> were already there; <span style="color:#059669;font-weight:bold">green lines</span> arrived in this step:</p>
+      <pre class="mono"><span class="fname">$ aws --profile sdsp s3 ls --recursive s3://sdsp-demo-s3-bucket/</span>
+<span class="old">study/pi.study</span>
+<span class="old">study/dp1.study</span>
+<span class="new">study/dp2.study                             ← updated (CP3 entries)</span>
+<span class="old">study/cp1.study</span>
+<span class="old">study/cp2.study</span>
+<span class="old">shares/cp1/debt-cp1-c81e9a04.share.enc</span>
+<span class="old">shares/cp1/md-cp1-52d7b3e9.share.enc</span>
+<span class="new">shares/cp1/triples1-cp1-3f9d72a1.share.enc  ← new</span>
+<span class="old">shares/cp2/debt-cp2-a90f4c17.share.enc</span>
+<span class="old">shares/cp2/md-cp2-e6b208dd.share.enc</span>
+<span class="new">shares/cp2/triples2-cp2-b84e01c6.share.enc  ← new</span></pre>
+      <p class="ins-note">Share filenames follow the pattern <code>&lt;input&gt;-&lt;recipient&gt;-&lt;random&gt;.share.enc</code>; the random suffixes here are fabricated. Note what the bucket holds: signed study files (metadata only) and ciphertext addressed to exactly one recipient each — nothing in it is readable by S3 or by any non-addressee party.</p>`
+  },
+  tls: {
+    title: "tls/cp1-cert.pem — self-signed certificate",
+    html: () => `
+      ${EX_NOTE}
+      <pre class="mono"><span class="fname">cp1-cert.pem</span>
+-----BEGIN CERTIFICATE-----
+MIIDCTCCAfGgAwIBAgIUXo3v1n4qL8ZxTQKu
+7hYWm2cPp0EwDQYJKoZIhvcNAQELBQAwFDES
+MBAGA1UEAwwJc2RzcC1tcGMtY3AxMB4XDTI2
+…
+-----END CERTIFICATE-----</pre>
+      <table class="data">
+        <tr><th>subject CN</th><td>sdsp-mpc-cp1</td></tr>
+        <tr><th>key</th><td>RSA 2048 · self-signed · 365 days</td></tr>
+      </table>
+      <p class="ins-note">Each CP pins the <i>other's</i> cert as its trusted CA (<code>--tls-ca</code>), giving a private, mutually-authenticated TLS channel for the MPC round. The private key (cp1-key.pem, chmod 600) stays local.</p>`
+  },
+  mpc: {
+    title: "On the wire between alice & bob",
+    html: () => `
+      ${EX_NOTE}
+      <p>Inside the TLS tunnel the parties never send their shares of the data. To multiply x·y they <i>open</i> only masked differences d = x − a and e = y − b, using a Beaver triple (a, b, c). Because a and b are uniform random, d and e are pure noise to any observer:</p>
+      <pre class="mono"><span class="fname">tcpdump-eye-view (after TLS, if you could):</span>
+${hexDump(3)}   ⋮</pre>
+      <p class="eq">x·y &nbsp;=&nbsp; c + d·b + e·a + d·e &nbsp; <span class="ins-note">(computed locally on shares)</span></p>
+      <p>After all the matrix algebra of OLS, each side holds only a share of the answer:</p>
+      <p class="eq"><code>beta_share_alice.bin</code> + <code>beta_share_bob.bin</code> = β</p>
+      <p class="ins-note">Each beta share alone is — again — uniform noise. Only the PI, who receives both, can put β back together.</p>`
+  },
+  results: {
+    title: "What the PI reconstructs",
+    html: () => `
+      ${EX_NOTE}
+      <p><code>receive-shares</code> decrypts the two output shares and adds them back together:</p>
+      <p class="eq">${hex64(rand64())} <span class="ins-note">(alice)</span><br>+ ${hex64(rand64())} <span class="ins-note">(bob)</span><br>= coefficients ↓</p>
+      <table class="data">
+        <tr><th>full_rank.csv</th><td>0 or 1 — here: 1 &nbsp;<span class="t" style="color:#059669">✓ design matrix has full rank</span> <span class="t" style="color:#94A3B8">(0 would mean rank-deficient → coefficients not identifiable)</span></td></tr>
+      </table>
+      <table class="data">
+        <tr><th>stats.csv — variable</th><th>beta</th><th>error</th></tr>
+        <tr><td class="t">prop_debt_in_collections</td><td>0.1834</td><td>0.0412</td></tr>
+        <tr><td class="t">HighSuicideRiskProxy</td><td>0.0712</td><td>0.0298</td></tr>
+        <tr><td class="t">AnyMH</td><td>0.1290</td><td>0.0335</td></tr>
+        <tr><td class="t">AnySUD</td><td>0.2043</td><td>0.0507</td></tr>
+        <tr><td class="t">BaselineBHHistory</td><td>0.3117</td><td>0.0629</td></tr>
+        <tr><td class="t">intercept</td><td>−0.0421</td><td>0.0188</td></tr>
+      </table>
+      <p class="ins-note">Columns: variable, beta, error · row order per the README · values fabricated. The study PI receives exactly this — coefficients and their errors — and nothing else: no rows, no intermediate values, no other party ever saw the data.</p>
+      <p>Before reconstructing, the PI merges every party's copy with <code>merge-study</code> — the merged file now holds the complete signed history of the study, in order:</p>
+      ${ledgerView('pi.study (after merge)',
+        ['{author: "&lt;pi_pk&gt;",  data: {create_study:  ...}, ...}',
+         '{author: "&lt;dp1_pk&gt;", data: {send_shares:   debt → cp1, cp2}, ...}'],
+        ['{author: "&lt;cp1_pk&gt;", data: {send_shares:   full_rank, stats → pi}, ...}',
+         '{author: "&lt;cp2_pk&gt;", data: {send_shares:   full_rank, stats → pi}, ...}'])}
+      ${LEDGER_NOTE}`
+  }
+};
+
+/* hotspot positions: [inspector, phase, x, y] in SVG coords */
+const HOTSPOTS = [
+  ['keys',    1,  1008, 302],
+  ['study',   2,  1008, 429],
+  ['study3',  3,  1008, 520],
+  ['prep',    4,   802, 612],
+  ['debtcsv', 5,   568, 703],
+  ['mdcsv',   5,   798, 703],
+  ['shares',  5,  1014, 768],
+  ['study5',  5,  1008, 733],
+  ['triples', 6,   808, 851],
+  ['study6',  6,  1008, 882],
+  ['bucket6', 6,  1028, 917],
+  ['cpfiles', 7,  1266, 1012],
+  ['cpfiles', 7,  1496, 1012],
+  ['tls',     8,  1008, 1110],
+  ['study10', 10, 1008, 1299],
+  ['pishares', 10, 1017, 1332],
+  ['mpc',     9,  1495, 1167],
+  ['results', 11,  350, 1425]
+];
+
+/* ---------------- base setup ---------------- */
+const groups = [...document.querySelectorAll('g[data-phase]')];
+const svg = document.querySelector('.wrap > svg');
+const wrap = document.getElementById('wrap');
+function sizeWrap() {
+  const headerH = document.querySelector('header').offsetHeight;
+  wrap.style.maxHeight = Math.max(320, window.innerHeight - headerH - 40) + 'px';
+}
+sizeWrap();
+window.addEventListener('resize', sizeWrap);
+const chipsEl = document.getElementById('chips');
+const capTitle = document.getElementById('capTitle');
+const capText = document.getElementById('capText');
+const playBtn = document.getElementById('play');
+let step = 0, playing = true, showAll = false, timer = null;
+let dots = [];
+
+STEPS.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.className = 'chip'; b.textContent = i; b.title = s[0];
+  b.onclick = () => { showAll = false; setStep(i); resetTimer(); };
+  chipsEl.appendChild(b);
+});
+const chips = [...chipsEl.children];
+
+function clearDots() { dots.forEach(d => d.el.remove()); dots = []; }
+
+function spawnDots(group) {
+  const paths = group.querySelectorAll('path.flow');
+  paths.forEach((p, i) => {
+    const len = p.getTotalLength();
+    if (len < 10) return;
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('r', '5');
+    c.setAttribute('class', 'dot');
+    c.setAttribute('fill', p.getAttribute('stroke') || '#334155');
+    c.setAttribute('stroke', '#fff');
+    c.setAttribute('stroke-width', '1.5');
+    group.appendChild(c);
+    dots.push({ el: c, path: p, len, offset: (i * 0.23) % 1, bidir: p.classList.contains('bidir') });
+  });
+}
+
+function setStep(i, noScroll) {
+  step = Math.max(0, Math.min(STEPS.length - 1, i));
+  clearDots();
+  groups.forEach(g => {
+    const p = +g.dataset.phase;
+    g.classList.remove('future', 'done', 'active', 'all');
+    if (showAll) { g.classList.add('all'); return; }
+    if (p < step) g.classList.add('done');
+    else if (p === step) g.classList.add('active');
+    else g.classList.add('future');
+  });
+  if (!showAll) spawnDots(groups.find(g => +g.dataset.phase === step));
+  capTitle.textContent = STEPS[step][0];
+  capText.innerHTML = STEPS[step][1];
+  chips.forEach((c, j) => {
+    c.classList.toggle('active', j === step && !showAll);
+    c.classList.toggle('done', j < step && !showAll);
+  });
+  if (!showAll && !noScroll) {
+    /* top of each phase band in SVG viewBox coords (main svg viewBox: 0 150 1600 1445) */
+    const PHASE_TOP = [160, 255, 350, 460, 560, 685, 815, 935, 1065, 1145, 1285, 1375];
+    const svgH = svg.getBoundingClientRect().height;
+    const bandPx = ((PHASE_TOP[step] - 150) / 1445) * svgH;
+    wrap.scrollTo({ top: Math.max(0, bandPx - 4), behavior: 'smooth' });
+  }
+}
+
+function tick(now) {
+  dots.forEach(d => {
+    let t = ((now / 2000) + d.offset) % 1;
+    if (d.bidir) t = t < 0.5 ? t * 2 : 2 - t * 2;
+    const pt = d.path.getPointAtLength(t * d.len);
+    d.el.setAttribute('cx', pt.x);
+    d.el.setAttribute('cy', pt.y);
+  });
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+function advance() { showAll = false; setStep(step + 1 >= STEPS.length ? 0 : step + 1); }
+function resetTimer() { clearInterval(timer); if (playing) timer = setInterval(advance, 8000); }
+function pausePlayback() {
+  if (playing) { playing = false; playBtn.textContent = 'Play'; clearInterval(timer); }
+}
+playBtn.onclick = () => {
+  playing = !playing;
+  playBtn.textContent = playing ? 'Pause' : 'Play';
+  resetTimer();
+};
+document.getElementById('prev').onclick = () => { showAll = false; setStep(step - 1); resetTimer(); };
+document.getElementById('next').onclick = () => { showAll = false; setStep(step + 1); resetTimer(); };
+document.getElementById('all').onclick = () => {
+  showAll = !showAll;
+  document.getElementById('all').textContent = showAll ? 'Animate' : 'Show all';
+  if (showAll) { clearDots(); pausePlayback(); }
+  setStep(step);
+};
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeInspector(); return; }
+  if (e.key === 'ArrowRight') { showAll = false; setStep(step + 1); resetTimer(); }
+  if (e.key === 'ArrowLeft')  { showAll = false; setStep(step - 1); resetTimer(); }
+  if (e.key === ' ') { e.preventDefault(); playBtn.onclick(); }
+});
+
+/* ---------------- hotspots + inspector ---------------- */
+const inspector = document.getElementById('inspector');
+const insTitle = document.getElementById('insTitle');
+const insBody = document.getElementById('insBody');
+
+const hotspotMarkup = HOTSPOTS.map(([id, ph, x, y]) => `
+  <g class="hotspot" data-inspect="${id}" data-phase="${ph}" transform="translate(${x},${y})">
+    <circle class="ping" r="11"/>
+    <circle class="badge" r="11"/>
+    <text y="4" text-anchor="middle">🔍</text>
+  </g>`).join('');
+svg.insertAdjacentHTML('beforeend', hotspotMarkup);
+
+function openInspector(id, cx, cy) {
+  const spec = INSPECTORS[id];
+  if (!spec) return;
+  insTitle.textContent = spec.title;
+  insBody.innerHTML = spec.html();
+  inspector.style.visibility = 'hidden';
+  inspector.style.display = 'block';
+  if (spec.init) spec.init();
+  const r = inspector.getBoundingClientRect();
+  let left = cx + 18, top = cy - r.height / 3;
+  if (left + r.width > window.innerWidth - 12) left = cx - r.width - 18;
+  if (left < 8) left = 8;
+  top = Math.min(Math.max(90, top), window.innerHeight - r.height - 12);
+  if (top < 8) top = 8;
+  inspector.style.left = left + 'px';
+  inspector.style.top = top + 'px';
+  inspector.style.visibility = 'visible';
+}
+function closeInspector() { inspector.style.display = 'none'; }
+document.getElementById('insClose').onclick = closeInspector;
+inspector.addEventListener('click', e => e.stopPropagation());
+document.addEventListener('click', () => closeInspector());
+
+document.querySelectorAll('.hotspot').forEach(h => {
+  h.addEventListener('click', e => {
+    e.stopPropagation();
+    pausePlayback();
+    if (!showAll) setStep(+h.dataset.phase, true);
+    openInspector(h.dataset.inspect, e.clientX, e.clientY);
+  });
+});
+
+/* deep link for testing: #inspect=shares */
+setStep(0);
+resetTimer();
+const m = location.hash.match(/inspect=(\w+)/);
+if (m && INSPECTORS[m[1]]) {
+  pausePlayback();
+  const hs = HOTSPOTS.find(h => h[0] === m[1]);
+  if (hs && !showAll) setStep(hs[1], true);
+  openInspector(m[1], window.innerWidth / 2, window.innerHeight / 3);
+}
+</script>
+<!-- GoatCounter visitor analytics (https://www.goatcounter.com). -->
+<script data-goatcounter="https://stealth-sdsp-diagram.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

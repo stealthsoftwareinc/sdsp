@@ -1,0 +1,8 @@
+{
+  name: "output_sharing",
+  schema: "output",
+  direction: "many_to_one",
+  default_scheme: "xor",
+  input_parties: ["alice", "bob"],
+  output_parties: ["pi"],
+}

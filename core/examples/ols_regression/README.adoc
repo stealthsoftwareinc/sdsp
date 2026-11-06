@@ -1,0 +1,68 @@
+//
+// Copyright 2025-2026 Stealth Software Technologies, Inc.
+// SPDX-License-Identifier: Apache-2.0
+//
+
+= ols_regression example
+
+This directory contains an example of using the SDSP CLI to exchange
+input and output secret shares for the MPC backend's OLS regression.
+
+Prerequisites:
+
+* You must already have the SDSP CLI installed.
+You can check this by running `sdsp --version`.
+
+* You must have already worked through the garden example in
+`mpc_backend/README.md`.
+
+IMPORTANT: In the ols_regression example, each of Alice and Bob acts as
+both a data party and a compute party, which can be slightly confusing.
+This means when Alice secret shares her input CSV, she produces one
+secret share for herself and one for Bob.
+The same goes for Bob when he secret shares his input CSV.
+
+The inputs `alice.csv` and `bob.csv` match the backend's `pk.csv` (plots)
+and `fk.csv` (plantings), respectively.
+The model predicts `height_cm` from `sun_hours`, `slope_deg`, `water_l`,
+and `seed_g`, with an intercept.
+
+To run this example, just run `./run.sh` in this directory.
+This will set up the study and run it to the point of Alice and Bob
+creating and exchanging secret shares for their input CSVs.
+The script's output looks like this:
+
+----
+=== Parties generate keys ===
+=== PI sets up the study ===
+=== Parties join the study ===
+=== Alice and Bob secret share their inputs ===
+=== Alice and Bob exchange and decrypt shares ===
+=== Secret shares are ready for the MPC computation ===
+Alice should plug these into the MPC computation:
+  alice/input1_alice.bin  (Alice's share of input1 = Alice's input)
+  alice/input2_alice.bin  (Alice's share of input2 = Bob's input)
+Bob should plug these into the MPC computation:
+  bob/input1_bob.bin      (Bob's share of input1 = Alice's input)
+  bob/input2_bob.bin      (Bob's share of input2 = Bob's input)
+----
+
+Copy the four `.bin` files into `mpc_backend/ols_regression/` and run
+the garden example's Charlie, Alice, and Bob commands, using these
+files in place of its generated input shares.
+Use `--input1-rows 20 --input2-rows 20`,
+`--input1-cols 3 --input2-cols 4`, and `--y-column-index 4`.
+
+After running that, you will get two output share files named
+`beta_share_alice.bin`
+and
+`beta_share_bob.bin`.
+Copy those two files into this directory, then run `./run2.sh` to
+complete the study, i.e., to transfer the output shares to the PI, who
+can then reconstruct the result table.
+The single row in `pi/output.csv` contains the full-rank flag and a
+coefficient (`_beta`) and standard error (`_se`) for each predictor and
+the intercept.
+
+You can look at the `run.sh` and `run2.sh` scripts to see all of the
+individual `sdsp` commands that are being used.

@@ -1,0 +1,8 @@
+{
+  name: "basic",
+  fields: [
+    { name: "id", type: "u32" },
+    { name: "amount", type: "i64" },
+    { name: "label", type: { text: { capacity: 16 } } },
+  ],
+}

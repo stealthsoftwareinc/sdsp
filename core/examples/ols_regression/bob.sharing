@@ -1,0 +1,8 @@
+{
+  name: "bob_sharing",
+  schema: "bob_input",
+  direction: "one_to_many",
+  default_scheme: "xor",
+  input_parties: ["bob"],
+  output_parties: ["alice", "bob"],
+}

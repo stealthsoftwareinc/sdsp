@@ -1,0 +1,13 @@
+{
+  name: "bob_input",
+  fields: [
+    { name: "id", type: "u64" },
+    // Note that 2^20 = 1048576.
+    { name: "water_l",
+      type: { fixed_point: { type: "i64", scalar: 1048576 } } },
+    { name: "seed_g",
+      type: { fixed_point: { type: "i64", scalar: 1048576 } } },
+    { name: "height_cm",
+      type: { fixed_point: { type: "i64", scalar: 1048576 } } },
+  ],
+}

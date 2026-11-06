@@ -1,0 +1,377 @@
+//
+// Copyright 2025-2026 Stealth Software Technologies, Inc.
+// SPDX-License-Identifier: Apache-2.0
+//
+
+= Basic example
+:toc:
+
+This directory contains a basic example of using the SDSP CLI to run a
+study.
+In a real scenario, the mock MPC computation in this example would be
+replaced with a real MPC computation.
+
+Suppose that the following parties want to conduct a study:
+
+* The PI, who oversees the study and will receive the final result.
+
+* Three parties who contribute data: DP1, DP2, and DP3.
+
+* Two parties who will perform the MPC computation: CP1 and CP2.
+
+To make the boundaries between parties visible, we'll give each party
+their own directory and treat them as if they were on separate machines.
+Each party will hold their own copy of the `basic.study` file, and files
+will be copied or directly accessed between directories to simulate the
+parties sending files to each other.
+When a party has work to do that depends on work from another party,
+they'll use the `sdsp merge-study` command to merge the other party's
+study file into their own study file.
+
+If you just want to see this example execute end to end, you can run the
+`run.sh` script in this directory.
+It runs all of the steps described in this document and verifies that
+the final result is correct.
+
+=== Parties generate keys
+
+First, we create the directory for each party and have them each
+generate a key:
+
+----
+mkdir pi dp1 dp2 dp3 cp1 cp2
+(cd pi  && sdsp generate-key --no-password pi.sk  pi.pk)
+(cd dp1 && sdsp generate-key --no-password dp1.sk dp1.pk)
+(cd dp2 && sdsp generate-key --no-password dp2.sk dp2.pk)
+(cd dp3 && sdsp generate-key --no-password dp3.sk dp3.pk)
+(cd cp1 && sdsp generate-key --no-password cp1.sk cp1.pk)
+(cd cp2 && sdsp generate-key --no-password cp2.sk cp2.pk)
+----
+
+The `.sk` file is the party's secret key file, which they keep private
+and never send to anyone else.
+The `.pk` file is the party's public key file, which identifies them to
+other parties and can be freely sent out.
+
+The `--no-password` flag specifies that the secret key file will not be
+encrypted with a password.
+We only use this option in this example because it makes things easier
+to run.
+Normally, a party should use a password, which they'll be prompted to
+enter every time they use the secret key file.
+
+=== PI sets up the study
+
+The PI first creates the study file using their secret key file:
+
+----
+cd pi
+sdsp create-study basic.study pi.sk
+----
+
+The study starts off with no invited parties, no data schemas, and no
+secret sharings.
+It only holds a single action stating that the study has been created.
+
+Most CLI commands take a study file and a secret key file in this
+manner.
+The study file is updated with the new actions being taken, and the new
+actions are signed with the secret key.
+
+Next, each party sends their public key to the PI, who invites them to
+the study and adds aliases for them so it will be easy to refer to them
+in later commands:
+
+----
+sdsp invite-party basic.study pi.sk ../dp1/dp1.pk dp1
+sdsp invite-party basic.study pi.sk ../dp2/dp2.pk dp2
+sdsp invite-party basic.study pi.sk ../dp3/dp3.pk dp3
+sdsp invite-party basic.study pi.sk ../cp1/cp1.pk cp1
+sdsp invite-party basic.study pi.sk ../cp2/cp2.pk cp2
+----
+
+The PI also adds an alias for themselves:
+
+----
+sdsp add-alias basic.study pi.sk pi pi.pk
+----
+
+Next, the PI adds a data schema to the study:
+
+.`basic.schema`
+----
+include::basic.schema[]
+----
+
+----
+sdsp add-schema basic.study pi.sk basic.schema
+----
+
+A study can contain any number of schemas, but this is the only schema
+we'll be using in this example.
+
+Next, the PI adds secret sharings to specify that each DP will secret
+share their input data to the two CPs.
+Here's the first sharing, `dp1.sharing`:
+
+.`dp1.sharing`
+----
+include::dp1.sharing[]
+----
+
+The other two sharings, `dp2.sharing` and `dp3.sharing`, are
+almost identical.
+The PI adds all three sharings to the study:
+
+----
+sdsp add-sharing basic.study pi.sk dp1.sharing
+sdsp add-sharing basic.study pi.sk dp2.sharing
+sdsp add-sharing basic.study pi.sk dp3.sharing
+----
+
+Next, the PI adds one more secret sharing to specify that the CPs will
+send their output shares to the PI, who will combine them to get the
+final result:
+
+.`result.sharing`
+----
+include::result.sharing[]
+----
+
+----
+sdsp add-sharing basic.study pi.sk result.sharing
+----
+
+This sharing uses the same schema since we're only going to run a mock
+MPC computation in this example.
+Normally, the final result would use a different schema.
+
+=== Parties join the study
+
+The PI sends a copy of the study file to the other parties:
+
+----
+cp basic.study ../dp1/
+cp basic.study ../dp2/
+cp basic.study ../dp3/
+cp basic.study ../cp1/
+cp basic.study ../cp2/
+----
+
+Each party accepts their invite:
+
+----
+(cd ../dp1 && sdsp accept-invite basic.study dp1.sk)
+(cd ../dp2 && sdsp accept-invite basic.study dp2.sk)
+(cd ../dp3 && sdsp accept-invite basic.study dp3.sk)
+(cd ../cp1 && sdsp accept-invite basic.study cp1.sk)
+(cd ../cp2 && sdsp accept-invite basic.study cp2.sk)
+----
+
+Each party sends their study file back to the PI, who merges them:
+
+----
+sdsp merge-study basic.study ../dp1/basic.study
+sdsp merge-study basic.study ../dp2/basic.study
+sdsp merge-study basic.study ../dp3/basic.study
+sdsp merge-study basic.study ../cp1/basic.study
+sdsp merge-study basic.study ../cp2/basic.study
+----
+
+The PI sends the merged study back to each party to merge:
+
+----
+(cd ../dp1 && sdsp merge-study basic.study ../pi/basic.study)
+(cd ../dp2 && sdsp merge-study basic.study ../pi/basic.study)
+(cd ../dp3 && sdsp merge-study basic.study ../pi/basic.study)
+(cd ../cp1 && sdsp merge-study basic.study ../pi/basic.study)
+(cd ../cp2 && sdsp merge-study basic.study ../pi/basic.study)
+----
+
+At this point, all parties now have the same view of the study.
+
+=== DPs send shares to CPs
+
+Each DP holds a private input data file in their own directory:
+
+.`dp1.csv`
+----
+include::dp1.csv[]
+----
+
+.`dp2.csv`
+----
+include::dp2.csv[]
+----
+
+.`dp3.csv`
+----
+include::dp3.csv[]
+----
+
+Each DP must take the following steps to secret share their input file
+according to the three DP sharings defined in the study:
+
+. `sdsp define-input`: Validates the input data CSV file against the
+schema and stores encrypted metadata about it into the study.
+No secret sharing is performed yet.
+
+. `sdsp add-download file`: Specifies that the `file` transport will be
+used, and generates a file name for each share file that will be
+produced, one per output party.
+The `file` transport is the simplest transport, in which encrypted share
+files are assumed to be sent to the proper parties in an out-of-band
+manner.
+
+. `sdsp send-shares`: Reads the input data CSV file again, splits it
+into secret shares, encrypts each share for its respective output party,
+and stores the encrypted share files locally.
+
+All three DPs do this independently:
+
+----
+cd ../dp1
+sdsp define-input basic.study dp1.sk dp1_sharing dp1.csv
+sdsp add-download file basic.study dp1.sk dp1_sharing
+sdsp send-shares basic.study dp1.sk dp1_sharing dp1.csv
+
+cd ../dp2
+sdsp define-input basic.study dp2.sk dp2_sharing dp2.csv
+sdsp add-download file basic.study dp2.sk dp2_sharing
+sdsp send-shares basic.study dp2.sk dp2_sharing dp2.csv
+
+cd ../dp3
+sdsp define-input basic.study dp3.sk dp3_sharing dp3.csv
+sdsp add-download file basic.study dp3.sk dp3_sharing
+sdsp send-shares basic.study dp3.sk dp3_sharing dp3.csv
+----
+
+`send-shares` produces two `.share.enc` files in each DP's directory,
+one per output party, using the file names that were generated by
+`add-download`.
+For DP1, these are `dp1_sharing-cp1-<hex>.share.enc` and
+`dp1_sharing-cp2-<hex>.share.enc`.
+
+Each DP then sends their updated study to the CPs, who merge it:
+
+----
+cd ../cp1
+sdsp merge-study basic.study ../dp1/basic.study
+sdsp merge-study basic.study ../dp2/basic.study
+sdsp merge-study basic.study ../dp3/basic.study
+
+cd ../cp2
+sdsp merge-study basic.study ../dp1/basic.study
+sdsp merge-study basic.study ../dp2/basic.study
+sdsp merge-study basic.study ../dp3/basic.study
+----
+
+Each DP also sends the proper `.share.enc` files to each CP:
+
+----
+cd ../cp1
+cp ../dp1/dp1_sharing-cp1-*.share.enc .
+cp ../dp2/dp2_sharing-cp1-*.share.enc .
+cp ../dp3/dp3_sharing-cp1-*.share.enc .
+
+cd ../cp2
+cp ../dp1/dp1_sharing-cp2-*.share.enc .
+cp ../dp2/dp2_sharing-cp2-*.share.enc .
+cp ../dp3/dp3_sharing-cp2-*.share.enc .
+----
+
+=== CPs decrypt shares
+
+Each CP decrypts the shares sent by each DP:
+
+----
+cd ../cp1
+sdsp receive-shares basic.study cp1.sk dp1_sharing dp1.share
+sdsp receive-shares basic.study cp1.sk dp2_sharing dp2.share
+sdsp receive-shares basic.study cp1.sk dp3_sharing dp3.share
+
+cd ../cp2
+sdsp receive-shares basic.study cp2.sk dp1_sharing dp1.share
+sdsp receive-shares basic.study cp2.sk dp2_sharing dp2.share
+sdsp receive-shares basic.study cp2.sk dp3_sharing dp3.share
+----
+
+Each CP now holds three share files, one from each DP.
+
+=== CPs perform a mock MPC computation
+
+This is where the CPs would normally run an MPC computation on their
+shares to compute the desired output, which would also be secret shared.
+
+For this example, we do a mock MPC computation, where each CP just
+concatenates their three share files into a single result share:
+
+----
+cd ../cp1
+cat dp1.share dp2.share dp3.share >combined.share
+
+cd ../cp2
+cat dp1.share dp2.share dp3.share >combined.share
+----
+
+=== CPs send result shares to PI
+
+Each CP now treats their combined share as the input to the `result_sharing`
+sharing, whose sole output party is the PI.
+The commands are similar to the commands we ran earlier for the DP
+sharings, except the input file is now a share rather than a CSV:
+
+----
+cd ../cp1
+sdsp define-input basic.study cp1.sk result_sharing combined.share
+sdsp add-download file basic.study cp1.sk result_sharing pi
+sdsp send-shares basic.study cp1.sk result_sharing combined.share
+
+cd ../cp2
+sdsp define-input basic.study cp2.sk result_sharing combined.share
+sdsp add-download file basic.study cp2.sk result_sharing pi
+sdsp send-shares basic.study cp2.sk result_sharing combined.share
+----
+
+`send-shares` produces one `.share.enc` file in each CP's directory,
+which should be sent to the PI, using the file name that was generated
+by `add-download`.
+For CP1, this is `result_sharing-cp1-<hex>.share.enc`.
+
+Each CP then sends their updated study to the PI, who merges it:
+
+----
+cd ../pi
+sdsp merge-study basic.study ../cp1/basic.study
+sdsp merge-study basic.study ../cp2/basic.study
+----
+
+Each CP also sends their `.share.enc` file to the PI:
+
+----
+cd ../pi
+cp ../cp1/result_sharing-cp1-*.share.enc .
+cp ../cp2/result_sharing-cp2-*.share.enc .
+----
+
+=== PI retrieves final result
+
+The PI decrypts and recombines the shares sent by the CPs, producing a
+final `result.csv` file:
+
+----
+cd ../pi
+sdsp receive-shares basic.study pi.sk result_sharing result.csv
+----
+
+With the mock computation used above, `result.csv` is simply the
+concatenation of the three DPs' data (DP1 first, then DP2, then DP3):
+
+.`expected_result.csv`
+----
+include::expected_result.csv[]
+----
+
+A normal MPC computation would have produced result shares that
+recombine into the actual results of the queries the study was designed
+to perform.

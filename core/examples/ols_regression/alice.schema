@@ -1,0 +1,11 @@
+{
+  name: "alice_input",
+  fields: [
+    { name: "id", type: "u64" },
+    // Note that 2^20 = 1048576.
+    { name: "sun_hours",
+      type: { fixed_point: { type: "i64", scalar: 1048576 } } },
+    { name: "slope_deg",
+      type: { fixed_point: { type: "i64", scalar: 1048576 } } },
+  ],
+}

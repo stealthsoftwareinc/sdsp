@@ -1,0 +1,8 @@
+{
+  name: "alice_sharing",
+  schema: "alice_input",
+  direction: "one_to_many",
+  default_scheme: "xor",
+  input_parties: ["alice"],
+  output_parties: ["alice", "bob"],
+}
